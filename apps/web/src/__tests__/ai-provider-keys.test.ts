@@ -44,6 +44,14 @@ describe("AI keys from Admin > Integrations", () => {
     expect(c.claudeModels).toEqual(["claude-sonnet-5-5", "claude-haiku-5-5"]);
   });
 
+  it("tries Gemini first unless AI_PROVIDER_ORDER says otherwise, within one 25 s budget", () => {
+    expect(buildAiConfig({}, {}).providerOrder).toEqual(["gemini", "claude", "openai"]);
+    expect(buildAiConfig({}, {}).deadlineMs).toBe(25000);
+    const c = buildAiConfig({}, { AI_PROVIDER_ORDER: "claude,openai", AI_DEADLINE_MS: "15000" });
+    expect(c.providerOrder).toEqual(["claude", "openai", "gemini"]);
+    expect(c.deadlineMs).toBe(15000);
+  });
+
   it("reads the admin keys once a minute, not on every question", async () => {
     mocks.rpc.mockResolvedValue({ data: { claude: live("sk-ant-1") }, error: null });
     expect((await aiConfig()).anthropicApiKey).toBe("sk-ant-1");

@@ -14,8 +14,30 @@ import {
 } from './fertiliser-safety';
 
 export type AiProvider = 'claude' | 'gemini' | 'openai' | 'rule-engine';
+export type AiLlmProvider = Exclude<AiProvider, 'rule-engine'>;
 
 export const DEFAULT_CLAUDE_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5'];
+
+/** Gemini first, then Claude, then OpenAI (owner decision, 26 Nov 2026). Override per request with `providerOrder`. */
+export const DEFAULT_AI_PROVIDER_ORDER: readonly AiLlmProvider[] = ['gemini', 'claude', 'openai'];
+
+/** Below this much time left before the overall deadline, a provider is not started. */
+const MIN_ATTEMPT_MS = 1000;
+
+/**
+ * Turns a configured order (e.g. "claude, gemini") into a full order: unknown names and repeats are
+ * dropped and any provider left out is appended in default order, so no configured key is ever ignored.
+ */
+export function normaliseProviderOrder(order: readonly string[] | string | undefined | null): AiLlmProvider[] {
+  const raw = typeof order === 'string' ? order.split(',') : (order ?? []);
+  const out: AiLlmProvider[] = [];
+  for (const item of raw) {
+    const p = String(item).trim().toLowerCase();
+    if ((p === 'claude' || p === 'gemini' || p === 'openai') && !out.includes(p)) out.push(p);
+  }
+  for (const p of DEFAULT_AI_PROVIDER_ORDER) if (!out.includes(p)) out.push(p);
+  return out;
+}
 
 export interface GroundedAiAssistantRequest {
   query: string;
@@ -24,7 +46,7 @@ export interface GroundedAiAssistantRequest {
   language?: AppLanguage | 'pcm';
   imageBase64?: string;
   imageMimeType?: string;
-  /** Anthropic (Claude) API key. Claude is tried first when it is set. */
+  /** Anthropic (Claude) API key. */
   anthropicApiKey?: string;
   /** Claude models, best first (defaults: claude-sonnet-5-5, then claude-haiku-5-5). */
   claudeModels?: string[];
@@ -32,7 +54,12 @@ export interface GroundedAiAssistantRequest {
   openaiApiKey?: string;
   primaryModel?: string;
   fallbackModel?: string;
+  /** Per-call timeout. Each call also stops at the overall deadline, whichever comes first. */
   timeoutMs?: number;
+  /** Order to try the providers in (default Gemini, Claude, OpenAI). Providers without a key are skipped. */
+  providerOrder?: readonly AiLlmProvider[];
+  /** One overall budget for all provider attempts together, so the route can never run past its limit. */
+  deadlineMs?: number;
   /** Validated deterministic engine calculation, if one was run for this request (Batch 04.0-H). */
   approvedFertiliserCalculation?: FertiliserRecommendation | null;
   /** Trusted server-verified farm/plot/zone/crop-cycle context (Batch 04.0-H Revision 5). */
@@ -51,8 +78,14 @@ export interface GroundedAiAssistantResponse {
   providerUsed: AiProvider;
   /** The exact model that answered (empty for the rule engine). */
   modelUsed: string;
-  /** Why the AI providers were skipped or failed (for server logs; never shown to farmers). */
+  /**
+   * Why a provider that was actually called failed, or why one with a key was not started (overall
+   * deadline). For server logs only; never shown to farmers. A provider with no key is NOT listed
+   * here (see `providersSkipped`), so an answer from the first configured provider has none.
+   */
   providerErrors: string[];
+  /** Providers not tried because no key is configured. */
+  providersSkipped: AiLlmProvider[];
   passedSafetyGuardrail: boolean;
   bannedChemicalsDetected: string[];
   approvedChemicalsDetected: string[];
@@ -351,7 +384,8 @@ async function callOpenAI(
 }
 
 /**
- * Orchestrates grounded AI generation: Claude (Sonnet, then Haiku) -> Gemini -> OpenAI -> Rule Engine.
+ * Orchestrates grounded AI generation: the configured provider order (default Gemini -> Claude
+ * (Sonnet, then Haiku) -> OpenAI), then the rule engine, all within one overall deadline.
  * Enforces mandatory NAFDAC chemical safety guardrails on the final generated text.
  */
 export async function askGroundedAiAssistant(
@@ -377,60 +411,48 @@ export async function askGroundedAiAssistant(
   let modelUsed = '';
   const providerErrors: string[] = [];
   const reason = (e: unknown) => (e instanceof Error ? (e.name === 'AbortError' ? 'timeout' : e.message) : 'unknown').slice(0, 160);
-  if (!params.anthropicApiKey) providerErrors.push('claude: no key');
-  if (!params.geminiApiKey) providerErrors.push('gemini: no key');
-  if (!params.openaiApiKey) providerErrors.push('openai: no key');
+  const deadlineAt = params.deadlineMs && params.deadlineMs > 0 ? Date.now() + params.deadlineMs : Number.POSITIVE_INFINITY;
 
-  // 1. Claude: the best model first, then the faster, cheaper one.
-  if (params.anthropicApiKey) {
-    for (const model of params.claudeModels?.length ? params.claudeModels : DEFAULT_CLAUDE_MODELS) {
+  const keys: Record<AiLlmProvider, string | undefined> = {
+    claude: params.anthropicApiKey,
+    gemini: params.geminiApiKey,
+    openai: params.openaiApiKey,
+  };
+  const attempts: Record<AiLlmProvider, Array<{ model: string; run: (model: string, ms: number) => Promise<string> }>> = {
+    claude: (params.claudeModels?.length ? params.claudeModels : DEFAULT_CLAUDE_MODELS).map((model) => ({
+      model,
+      run: (m: string, ms: number) => callClaude(groundedPrompt, params.imageBase64, mimeType, params.anthropicApiKey!, m, ms),
+    })),
+    gemini: [{
+      model: params.primaryModel || 'gemini-flash-latest',
+      run: (m: string, ms: number) => callGemini(groundedPrompt, params.imageBase64, mimeType, params.geminiApiKey!, m, ms),
+    }],
+    openai: [{
+      model: params.fallbackModel || 'gpt-4o-mini',
+      run: (m: string, ms: number) => callOpenAI(groundedPrompt, params.imageBase64, mimeType, params.openaiApiKey!, m, ms),
+    }],
+  };
+
+  // 1-3. LLM providers in the configured order. A provider with no key is skipped, not an error.
+  const order = normaliseProviderOrder(params.providerOrder ?? DEFAULT_AI_PROVIDER_ORDER);
+  const providersSkipped = order.filter((p) => !keys[p]);
+  outer: for (const provider of order) {
+    if (!keys[provider]) continue;
+    for (const { model, run } of attempts[provider]) {
+      const remaining = deadlineAt - Date.now();
+      if (remaining < MIN_ATTEMPT_MS) {
+        providerErrors.push(`${provider} ${model}: not started, overall deadline reached`);
+        continue;
+      }
       try {
-        rawAnswer = await callClaude(groundedPrompt, params.imageBase64, mimeType, params.anthropicApiKey, model, timeoutMs);
-        providerUsed = 'claude';
+        rawAnswer = await run(model, Math.min(timeoutMs, remaining));
+        providerUsed = provider;
         modelUsed = model;
-        break;
+        break outer;
       } catch (e) {
-        providerErrors.push(`claude ${model}: ${reason(e)}`);
+        providerErrors.push(`${provider} ${model}: ${reason(e)}`);
         rawAnswer = '';
       }
-    }
-  }
-
-  // 2. Gemini
-  if (!rawAnswer && params.geminiApiKey) {
-    try {
-      rawAnswer = await callGemini(
-        groundedPrompt,
-        params.imageBase64,
-        mimeType,
-        params.geminiApiKey,
-        params.primaryModel || 'gemini-flash-latest',
-        timeoutMs
-      );
-      providerUsed = 'gemini';
-      modelUsed = params.primaryModel || 'gemini-flash-latest';
-    } catch (e) {
-      providerErrors.push(`gemini: ${reason(e)}`);
-      rawAnswer = '';
-    }
-  }
-
-  // 3. OpenAI
-  if (!rawAnswer && params.openaiApiKey) {
-    try {
-      rawAnswer = await callOpenAI(
-        groundedPrompt,
-        params.imageBase64,
-        mimeType,
-        params.openaiApiKey,
-        params.fallbackModel || 'gpt-4o-mini',
-        timeoutMs
-      );
-      providerUsed = 'openai';
-      modelUsed = params.fallbackModel || 'gpt-4o-mini';
-    } catch (e) {
-      providerErrors.push(`openai: ${reason(e)}`);
-      rawAnswer = '';
     }
   }
 
@@ -469,6 +491,7 @@ export async function askGroundedAiAssistant(
     providerUsed,
     modelUsed,
     providerErrors,
+    providersSkipped,
     passedSafetyGuardrail: finalPassed,
     bannedChemicalsDetected: guardrailResult.bannedChemicalsDetected,
     approvedChemicalsDetected: guardrailResult.approvedChemicalsDetected,

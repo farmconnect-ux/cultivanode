@@ -33,6 +33,8 @@ describe('AI assistant chemical guardrail failure handling', () => {
       anthropicApiKey: 'test-key',
       geminiApiKey: 'gemini-test-key',
       openaiApiKey: 'openai-test-key',
+      // The mock answers in Claude's format, so ask Claude first.
+      providerOrder: ['claude', 'gemini', 'openai'],
     })).rejects.toThrow('guardrail evaluation unavailable');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);

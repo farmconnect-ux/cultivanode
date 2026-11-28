@@ -3,7 +3,7 @@ import { checkChemicalSafetyGuardrails } from "@cultivanode/shared";
 import { aiConfig, type AiConfig } from "@/lib/ai-config";
 import { logger } from "@/lib/logger";
 
-// Crop photo analysis with a vision model: Claude (Sonnet, then Haiku) first, then Gemini, then OpenAI. Keys
+// Crop photo analysis with a vision model, in AI_PROVIDER_ORDER (default Gemini, then Claude Sonnet/Haiku, then OpenAI). Keys
 // and models come from lib/ai-config.ts, the same setup as the farm assistant.
 // The keys stay on the server. Every answer passes the NAFDAC chemical guardrail before anyone sees it.
 
@@ -192,11 +192,13 @@ export async function diagnoseCropPhotos(images: CropImage[], context: Context):
   if (!(c.anthropicApiKey || c.geminiApiKey || c.openaiApiKey)) return { ok: false, error: "not_configured" };
   if (!images.length) return { ok: false, error: "failed" };
   const text = prompt(context);
-  const tries: [string, () => Promise<string | null>][] = [
-    ...c.claudeModels.map((m): [string, () => Promise<string | null>] => [m, () => claude(c, m, images, text)]),
-    [c.primaryModel, () => gemini(c, images, text)],
-    [c.fallbackModel, () => openai(c, images, text)],
-  ];
+  // Same provider order as the assistant (AI_PROVIDER_ORDER, default Gemini first).
+  const byProvider: Record<string, [string, () => Promise<string | null>][]> = {
+    claude: c.claudeModels.map((m): [string, () => Promise<string | null>] => [m, () => claude(c, m, images, text)]),
+    gemini: [[c.primaryModel, () => gemini(c, images, text)]],
+    openai: [[c.fallbackModel, () => openai(c, images, text)]],
+  };
+  const tries = c.providerOrder.flatMap((p) => byProvider[p] ?? []);
   for (const [model, run] of tries) {
     try {
       const raw = await run();

@@ -304,3 +304,82 @@ describe("Finding 09: /api/ai/assistant Explicit Audit Coverage Lifecycle", () =
     expect(mocks.askGroundedAiAssistant).not.toHaveBeenCalled();
   });
 });
+
+describe("Batch 05.5a: honest audit outcomes", () => {
+  it("classifies outcomes from what actually happened", async () => {
+    const { classifyExecutionOutcome } = await import("@/lib/ai-audit-outcome");
+    // Only Gemini configured and it answered: completed (was "fallback" in Prod because of missing-key noise).
+    expect(classifyExecutionOutcome({ passedSafetyGuardrail: true, providerUsed: "gemini", providerErrors: [] })).toBe("completed");
+    // Gemini failed, Claude answered: fallback.
+    expect(classifyExecutionOutcome({ passedSafetyGuardrail: true, providerUsed: "claude", providerErrors: ["gemini x: 401"] })).toBe("fallback");
+    // No keys at all: rule engine, fallback.
+    expect(classifyExecutionOutcome({ passedSafetyGuardrail: true, providerUsed: "rule-engine", providerErrors: [] })).toBe("fallback");
+    // Guardrail changed the answer: blocked, whatever the provider.
+    expect(classifyExecutionOutcome({ passedSafetyGuardrail: false, providerUsed: "gemini", providerErrors: [] })).toBe("blocked");
+  });
+});
+
+describe("Batch 05.5a: route hardening", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    mocks.supabaseEnv.mockReturnValue({ url: "https://example.supabase.co", key: "anon-key" });
+    mocks.createSupabaseJs.mockReturnValue({
+      auth: { getUser: vi.fn(async () => ({ data: { user: { id: USER_ID } } })) },
+    });
+    mocks.createServerClient.mockResolvedValue({ auth: { getUser: vi.fn(async () => ({ data: { user: null } })) } });
+    mocks.verifyActiveAccount.mockResolvedValue({ ok: true });
+    mocks.verifyAiIntelligenceConsent.mockResolvedValue({ ok: true });
+    mocks.authorizeAiFarmRequest.mockResolvedValue({
+      authorized: true,
+      caller: { user: { id: USER_ID }, farmId: FARM_ID, client: {}, verifiedAt: "2026-11-28T00:00:00Z", accountActive: true, aiConsentGranted: true },
+    });
+    mocks.getLiveFarmContextSnapshot.mockResolvedValue({
+      farmId: FARM_ID,
+      farmZone: "derived_savanna",
+      domains: { crop_identity_variety_and_stage: { data: { activeCycles: [] } } },
+      auditContextRefs: [{ source: "farms", record_id: FARM_ID, observed_at: "2026-11-28T00:00:00Z" }],
+    });
+    mocks.askGroundedAiAssistant.mockResolvedValue({
+      answer: "ok", providerUsed: "gemini", modelUsed: "gemini-flash-latest", passedSafetyGuardrail: true, providerErrors: [],
+    });
+    mocks.recordAiAuditEvent.mockResolvedValue({ ok: true, eventId: "55555555-5555-4555-8555-555555555555", traceId: TRACE_ID });
+  });
+
+  it("sets a 60 s route limit", async () => {
+    const route = await import("@/app/api/ai/assistant/route");
+    expect(route.maxDuration).toBe(60);
+  });
+
+  it("passes Gemini-first order and an overall deadline to the adapter", async () => {
+    await POST(makeReq({ traceId: TRACE_ID, query: "Pests?", context: { farmId: FARM_ID } }));
+    expect(mocks.askGroundedAiAssistant).toHaveBeenCalledWith(
+      expect.objectContaining({ providerOrder: ["gemini", "claude", "openai"], deadlineMs: 25000 }),
+    );
+  });
+
+  it("records a Gemini-only answer as completed, not fallback", async () => {
+    await POST(makeReq({ traceId: TRACE_ID, query: "Pests?", context: { farmId: FARM_ID } }));
+    expect(mocks.recordAiAuditEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ provider: "gemini", executionOutcome: "completed" }),
+    );
+  });
+
+  it("never uses a client-sent cropId the server could not verify", async () => {
+    await POST(makeReq({ traceId: TRACE_ID, query: "Fertiliser?", context: { farmId: FARM_ID, cropId: "lettuce" } }));
+    const sent = mocks.askGroundedAiAssistant.mock.calls[0][0] as { context: { cropId: string } };
+    expect(sent.context.cropId).toBe("");
+  });
+
+  it("attributes a provider exception to the first configured provider", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-test"); // only Claude configured
+    mocks.askGroundedAiAssistant.mockRejectedValueOnce(new Error("boom"));
+    const res = await POST(makeReq({ traceId: TRACE_ID, query: "Advise", context: { farmId: FARM_ID } }));
+    expect(res.status).toBe(502);
+    expect(mocks.recordAiAuditEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ executionOutcome: "failed", provider: "claude", modelId: "claude-sonnet-5-5" }),
+    );
+  });
+});
