@@ -234,6 +234,7 @@ export const adminNav: AdminNavGroup[] = [
     label: "Trust & system",
     items: [
       { href: "/admin/audit", label: "Security, Audit & Compliance", icon: "security", perm: ["audit.read"] },
+      { href: "/admin/ai", label: "AI Governance", icon: "smart_toy", perm: ["ai.manage", "audit.read"] },
       { href: "/admin/privacy", label: "Privacy Requests", icon: "policy", perm: ["privacy.manage"] },
       { href: "/admin/inbox", label: "Website Inbox", icon: "inbox", perm: ["website_inbox.manage"] },
     ],

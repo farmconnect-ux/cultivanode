@@ -9269,6 +9269,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_ai_governance_overview: { Args: { p_days?: number }; Returns: Json }
       admin_integration_overview: { Args: never; Returns: Json }
       admin_listings: {
         Args: {
@@ -9555,6 +9556,15 @@ export type Database = {
           p_zone: Database["public"]["Enums"]["farm_zone"]
         }
         Returns: undefined
+      }
+      create_ai_prompt_version: {
+        Args: {
+          p_content: string
+          p_metadata?: Json
+          p_prompt_key: string
+          p_version: string
+        }
+        Returns: Json
       }
       crop_cycle_farm_id: { Args: { p_cycle: string }; Returns: string }
       cycle_farm_id_legacy: { Args: { p_cycle: string }; Returns: string }
@@ -9876,6 +9886,14 @@ export type Database = {
           p_note?: string
           p_quantity: number
           p_unit: Database["public"]["Enums"]["pricing_unit"]
+        }
+        Returns: string
+      }
+      resolve_ai_prompt_version_id: {
+        Args: {
+          p_content_sha256: string
+          p_prompt_key: string
+          p_version: string
         }
         Returns: string
       }
