@@ -22,7 +22,10 @@ export type Diagnosis = {
   unclear: boolean;
 };
 
-export type DiagnosisResult = { ok: true; diagnosis: Diagnosis; model: string } | { ok: false; error: "not_configured" | "failed" };
+/** `guardrailBlocked`: the chemical guardrail replaced the answer with a safety notice (audited as "blocked"). */
+export type DiagnosisResult =
+  | { ok: true; diagnosis: Diagnosis; model: string; guardrailBlocked: boolean }
+  | { ok: false; error: "not_configured" | "failed" };
 
 type Context = { crop: string; category: string; title: string; description: string; state: string | null; language: "en" | "yo" };
 
@@ -133,7 +136,7 @@ class GuardrailEvaluationError extends Error {
 }
 
 /** Shape-checks the model JSON and prevents unsafe content in every farmer-visible field. */
-function clean(raw: string): Diagnosis | null {
+function clean(raw: string): { diagnosis: Diagnosis; blocked: boolean } | null {
   let j: Record<string, unknown>;
   try {
     const body = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
@@ -176,10 +179,10 @@ function clean(raw: string): Diagnosis | null {
     d.urgent = false;
     d.see_expert_if = "Speak to an agricultural extension officer before taking chemical action.";
     d.safety = [];
-    return d;
+    return { diagnosis: d, blocked: true };
   }
   d.safety = guard.safetyAppendices.slice(0, 4);
-  return d;
+  return { diagnosis: d, blocked: false };
 }
 
 export async function visionConfigured(): Promise<boolean> {
@@ -203,8 +206,8 @@ export async function diagnoseCropPhotos(images: CropImage[], context: Context):
     try {
       const raw = await run();
       if (!raw) continue;
-      const diagnosis = clean(raw);
-      if (diagnosis) return { ok: true, diagnosis, model };
+      const cleaned = clean(raw);
+      if (cleaned) return { ok: true, diagnosis: cleaned.diagnosis, model, guardrailBlocked: cleaned.blocked };
       logger.warn("ai_vision_bad_json", { model });
     } catch (err) {
       if (err instanceof GuardrailEvaluationError) {

@@ -243,6 +243,46 @@ export async function verifyAiIntelligenceConsent(
   }
 }
 
+export type AiFarmClientDenial = 'inactive_account' | 'farm_not_visible' | 'no_consent' | 'unavailable';
+
+/**
+ * The same gate as `authorizeAiFarmRequest` (active account -> farm RLS visibility -> `ai_intelligence`
+ * consent) for server code that already holds the signed-in person's RLS-scoped client and user, such as
+ * a server action or a route that verified the Bearer token itself (PR-3: photo diagnosis).
+ * Returns the branded caller that `recordAiAuditEvent` requires. Never uses service-role credentials.
+ */
+export async function authorizeAiFarmClient(
+  client: SupabaseClient<Database>,
+  user: User,
+  farmId: string,
+): Promise<{ authorized: true; caller: VerifiedAiFarmCallerContext } | { authorized: false; reason: AiFarmClientDenial }> {
+  const activeCheck = await verifyActiveAccount(client, user.id);
+  if (!activeCheck.ok) {
+    return { authorized: false, reason: activeCheck.response.status === 403 ? 'inactive_account' : 'unavailable' };
+  }
+  try {
+    const { data: farm, error } = await client.from('farms').select('id').eq('id', farmId).maybeSingle();
+    if (error) return { authorized: false, reason: 'unavailable' };
+    if (!farm) return { authorized: false, reason: 'farm_not_visible' };
+  } catch {
+    return { authorized: false, reason: 'unavailable' };
+  }
+  const consentCheck = await verifyAiIntelligenceConsent(client, user.id);
+  if (!consentCheck.ok) {
+    return { authorized: false, reason: consentCheck.response.status === 403 ? 'no_consent' : 'unavailable' };
+  }
+  const caller: VerifiedAiFarmCallerContext = {
+    [VERIFIED_AI_CALLER_BRAND]: true,
+    user,
+    farmId,
+    client,
+    verifiedAt: new Date().toISOString(),
+    accountActive: true,
+    aiConsentGranted: true,
+  };
+  return { authorized: true, caller };
+}
+
 export async function parseJsonBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: true; data: T } | { ok: false; response: NextResponse }> {
   let raw: unknown;
   try { raw = await req.json(); } catch {

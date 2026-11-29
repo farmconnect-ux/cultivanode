@@ -24,11 +24,11 @@ export async function POST(req: Request) {
   const { data: user } = await db.auth.getUser(token);
   if (!user.user) return NextResponse.json({ error: "not_signed_in" }, { status: 401 });
 
-  const outcome = await analyseObservation(db, String(body.observation_id), body.language === "yo" ? "yo" : "en");
+  const outcome = await analyseObservation(db, user.user, String(body.observation_id), body.language === "yo" ? "yo" : "en");
   if (outcome === "done") {
     const { data } = await db.from("crop_observations").select("ai_diagnosis, ai_model, ai_analysed_at").eq("id", body.observation_id!).maybeSingle();
     return NextResponse.json({ outcome, ...(data ?? {}) });
   }
-  const status = outcome === "not_found" ? 404 : outcome === "failed" ? 502 : 200;
+  const status = outcome === "not_found" ? 404 : outcome === "failed" ? 502 : outcome === "no_consent" || outcome === "not_allowed" ? 403 : 200;
   return NextResponse.json({ outcome, message: ANALYSE_MESSAGE[outcome] }, { status });
 }

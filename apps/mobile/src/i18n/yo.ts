@@ -836,6 +836,8 @@ const yo: Dictionary = {
       not_configured: 'A ti fi pamọ́. A kò tíì ṣètò ìtúpalẹ̀ àwòrán.',
       no_photos: 'A ti fi pamọ́. Fi àwòrán kún un nígbà mìíràn kí AI lè wò ó.',
       not_found: 'A ti fi pamọ́, ṣùgbọ́n a kò rí i fún ìtúpalẹ̀.',
+      no_consent: 'A ti fi pamọ́. Kọ́kọ́ gbà fún ìrànlọ́wọ́ AI (ṣí olùrànlọ́wọ́ kí o sì gbà). A máa fi àwòrán rẹ ránṣẹ́ sí AI lẹ́yìn tí o bá gbà nìkan.',
+      not_allowed: 'A ti fi pamọ́. Ìtúpalẹ̀ àwòrán kò sí fún àkọọ́lẹ̀ yìí.',
       failed: 'A ti fi pamọ́. AI kò lè wo àwòrán báyìí. Tún gbìyànjú lẹ́yìn náà lórí wẹ́ẹ̀bù.',
       offline: 'A ti fi pamọ́. Kò sí íntánẹ́ẹ̀tì láti túpalẹ̀ àwòrán báyìí.',
     },
