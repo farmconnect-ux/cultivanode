@@ -60,6 +60,17 @@ function formatGroundedEvidenceSections(pkg: GroundedEvidencePackage): string {
       status: sanitizeMetadataField(o.status || 'missing', 30),
       scheduledDate: sanitizeMetadataField(o.scheduledDate, 40),
       completedDate: o.completedDate ? sanitizeMetadataField(o.completedDate, 40) : null,
+      ...(o.plannedInputs && o.plannedInputs.length > 0
+        ? {
+            plannedInputs: o.plannedInputs.slice(0, 10).map((i) => ({
+              name: sanitizeMetadataField(i.name, 80),
+              quantity: i.quantity,
+              unit: i.unit ? sanitizeMetadataField(i.unit, 20) : null,
+              status: 'planned_not_confirmed_applied',
+            })),
+          }
+        : {}),
+      ...(o.notes ? { farmerNote: sanitizeMetadataField(o.notes, 280) } : {}),
       verificationStatus: 'farmer_recorded_not_independently_verified',
     }));
     sections.push(
@@ -264,6 +275,26 @@ function formatGroundedEvidenceSections(pkg: GroundedEvidencePackage): string {
   }
   if (notices.length > 0) {
     sections.push(`Evidence Governance & Retrieval Notices:\n${notices.map((n) => `- ${n}`).join('\n')}`);
+  }
+
+  // Audit PR-6a (LFC domain 13): non-machinery equipment such as sprayers and PPE. Farmer-recorded.
+  const equipmentSection = snap.domains?.equipment_and_iot_telemetry;
+  const equipmentAssets = equipmentSection?.data?.equipmentAssets;
+  if (equipmentSection?.status === 'error') {
+    sections.push(
+      'Farm Equipment: UNAVAILABLE (equipment records could not be retrieved). Do NOT assume the farmer has or lacks a sprayer, PPE or other tools; ask before advising work that needs them.',
+    );
+  } else if (equipmentAssets && equipmentAssets.length > 0) {
+    const recordedEquipment = equipmentAssets.slice(0, 20).map((e) => ({
+      name: sanitizeMetadataField(e.name, 80),
+      category: sanitizeMetadataField(e.category, 40),
+      quantity: e.quantity,
+      condition: sanitizeMetadataField(e.condition, 20),
+      needsAttention: e.needsAttention,
+    }));
+    sections.push(
+      `Farm Equipment (UNVERIFIED farmer records; check the farmer has working equipment and PPE before advising a spray or other task that needs it):\n<untrusted_evidence_json type="farm_equipment">\n${serializeUntrustedEvidenceJson(recordedEquipment)}\n</untrusted_evidence_json>`,
+    );
   }
 
   return sections.join('\n\n');
