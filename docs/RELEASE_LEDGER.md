@@ -50,7 +50,7 @@ This is the canonical release-status record. A feature is not release-ready just
 | Farms, crop cycles, operations | Live; engine routes validated | Applied | Farm map, fleet, harvest, livestock ON | Handset QA **not verified** | None recorded |
 | Hire machinery / services | Live (W1–W4, dispatch) | Applied | `marketplace_live` OFF; `hiring_escrow` OFF | Android GPS/proof **not verified**; iOS not run | None recorded |
 | Buy goods, orders, disputes | Live incl. hardened webhooks | Applied | `marketplace_live` OFF; `escrow_payments`, `marketplace_disputes` OFF | Live Paystack/Flutterwave callbacks **not run** | None recorded |
-| Ask the farm assistant | Audited route on web and mobile; consent; Live Farm Context incl. weather; feedback | Applied | No switch | Model evaluation **not done** (no golden eval) | None recorded |
+| Ask the farm assistant | Audited route on web and mobile; consent; Live Farm Context incl. weather; feedback; golden eval v0 (deterministic) | Applied | No switch | Live-model evaluation **not done** | None recorded |
 | Crop photo diagnosis | Consent + audit gate (PR #39), Gemini first | Applied | `ai_photo_diagnosis` **OFF** | **Not verified** | None recorded |
 | Farm alerts (monitors) | 6 monitors daily; inbox, mobile, email | Applied | No switch (consent-gated) | Email delivery **0 sent** | None recorded |
 | Weather for a farm | Weather function and worker; assistant reads it via RPC | Applied | No switch | Weak-network result **not verified** | None recorded |
@@ -62,7 +62,7 @@ This is the canonical release-status record. A feature is not release-ready just
 1. **Staging AI checks** (needs a Gemini key on Staging): 3 assistant answers logged `completed` (PR #37); weather domain not "missing" and audit `context_refs` include `weather_cache` (PR #38); one photo analysis writes one `photo-diagnosis-v1` row with `ai_photo_diagnosis` ON on Staging only (PR #39).
 2. Replace mock SMS and identity providers with verified live ones before `marketplace_live` or `phone_sign_in` go ON.
 3. Run and record real-device journeys (Android and iOS, weak connectivity) and live payment gateway callbacks.
-4. Register the assistant prompt version (`promptVersionId`) and add a golden eval before relying on AI quality claims (audit PR-7).
+4. Register the assistant prompt version (`promptVersionId`) before relying on AI quality claims (audit PR-7). Golden eval v0 is in CI ([GOLDEN_EVAL.md](architecture/fie/GOLDEN_EVAL.md)): 50 required safety and routing cases in en/yo/pcm plus 6 recorded gaps. It has no live model, so it does not measure provider answer quality.
 5. Turn on branch protection for `main` with required CI (decision D7).
 6. Record pilot provenance: separate seeded/test rows from real users before reporting outcomes.
 7. Re-run Supabase security and performance advisors after each hosted migration.
