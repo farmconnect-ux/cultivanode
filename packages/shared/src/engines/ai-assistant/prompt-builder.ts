@@ -203,6 +203,8 @@ function formatGroundedEvidenceSections(pkg: GroundedEvidencePackage): string {
   if (pkg.provisionalMemories.length > 0) {
     const payload = pkg.provisionalMemories.map((m) => ({
       id: m.id,
+      // "profile" marks an unconfirmed personal preference rather than a farm fact.
+      scope: m.memoryScope,
       category: m.category,
       memoryType: m.memoryType,
       title: m.title,

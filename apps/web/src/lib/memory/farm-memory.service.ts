@@ -404,9 +404,11 @@ export async function retrieveFarmMemories(
     }
   }
 
-  const memoryItemIds = rows.map((r) => r.id);
+  // Profile-scope memories belong to the person, not the farm: keep their IDs out of farm audit rows (PR-4).
+  const farmRows = rows.filter((r) => r.memoryScope !== "profile");
+  const memoryItemIds = farmRows.map((r) => r.id);
   const auditContextRefs = normalizeAuditContextReferences(
-    rows.map((r) => ({ source: "farm_memory_items" as const, record_id: r.id, observed_at: r.updatedAt })),
+    farmRows.map((r) => ({ source: "farm_memory_items" as const, record_id: r.id, observed_at: r.updatedAt })),
     100,
   );
 

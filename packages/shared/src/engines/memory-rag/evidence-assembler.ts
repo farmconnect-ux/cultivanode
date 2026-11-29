@@ -286,8 +286,13 @@ export function assembleGroundedEvidencePackage(params: {
 
     const safeMem = toModelSafeMemoryRecord(mem, stats);
 
+    const isConfirmed = safeMem.lifecycleStatus === 'confirmed' && safeMem.verificationStatus === 'confirmed';
+
     if (safeMem.memoryScope === 'profile') {
-      profilePreferences.push(safeMem);
+      // Audit 26 Nov (PR-4): only confirmed profile memories count as the farmer's preferences.
+      // Anything else is shown as provisional, labelled with its profile scope by the prompt builder.
+      if (isConfirmed) profilePreferences.push(safeMem);
+      else provisionalMemories.push(safeMem);
       continue;
     }
 
@@ -305,7 +310,7 @@ export function assembleGroundedEvidencePackage(params: {
       );
     }
 
-    if (safeMem.lifecycleStatus === 'confirmed' && safeMem.verificationStatus === 'confirmed') {
+    if (isConfirmed) {
       confirmedHistoricalMemories.push(safeMem);
     } else {
       provisionalMemories.push(safeMem);
@@ -316,16 +321,19 @@ export function assembleGroundedEvidencePackage(params: {
     toModelSafeStandardPassage(std, stats),
   );
 
-  const memoryItemIds = [
-    ...confirmedHistoricalMemories.map((m) => m.id),
-    ...provisionalMemories.map((m) => m.id),
-    ...profilePreferences.map((m) => m.id),
-  ];
+  const usedMemoryCount =
+    confirmedHistoricalMemories.length + provisionalMemories.length + profilePreferences.length;
+
+  // The farm audit row only references farm-scoped memories. Profile-scope memories belong to the person,
+  // not the farm, so their IDs are kept out of memoryItemIds and auditContextRefs (audit 26 Nov, PR-4).
+  const memoryItemIds = [...confirmedHistoricalMemories, ...provisionalMemories]
+    .filter((m) => m.memoryScope !== 'profile')
+    .map((m) => m.id);
 
   const retrievalOutcomes = params.retrievalOutcomes ?? {
     persistentMemory: {
-      status: memoryItemIds.length > 0 ? 'ok_with_results' : 'ok_empty',
-      count: memoryItemIds.length,
+      status: usedMemoryCount > 0 ? 'ok_with_results' : 'ok_empty',
+      count: usedMemoryCount,
     },
     publishedStandards: {
       status: modelSafeStandards.length > 0 ? 'ok_with_results' : 'ok_empty',
