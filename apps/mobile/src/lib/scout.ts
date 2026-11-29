@@ -84,7 +84,7 @@ export async function saveObservation(userId: string, o: NewObservation): Promis
   return { error: 'errorGeneric' };
 }
 
-export type AnalyseResult = { outcome: 'done'; diagnosis: Diagnosis } | { outcome: 'off' | 'not_configured' | 'no_photos' | 'not_found' | 'failed' | 'offline' };
+export type AnalyseResult = { outcome: 'done'; diagnosis: Diagnosis } | { outcome: 'off' | 'not_configured' | 'no_photos' | 'not_found' | 'no_consent' | 'not_allowed' | 'failed' | 'offline' };
 
 export async function analyse(observationId: string, language: 'en' | 'yo'): Promise<AnalyseResult> {
   const { data } = await supabase.auth.getSession();
@@ -98,7 +98,7 @@ export async function analyse(observationId: string, language: 'en' | 'yo'): Pro
     });
     const json = (await res.json()) as { outcome?: string; ai_diagnosis?: Diagnosis };
     if (json.outcome === 'done' && json.ai_diagnosis) return { outcome: 'done', diagnosis: json.ai_diagnosis };
-    const known = ['off', 'not_configured', 'no_photos', 'not_found', 'failed'] as const;
+    const known = ['off', 'not_configured', 'no_photos', 'not_found', 'no_consent', 'not_allowed', 'failed'] as const;
     return { outcome: (known as readonly string[]).includes(json.outcome ?? '') ? (json.outcome as (typeof known)[number]) : 'failed' };
   } catch {
     return { outcome: 'offline' };

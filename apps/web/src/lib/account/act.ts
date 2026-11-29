@@ -22,7 +22,7 @@ export async function actor(form: FormData) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect(`/${langOf(form)}/sign-in`);
-  return { supabase, uid: data.user.id };
+  return { supabase, uid: data.user.id, user: data.user };
 }
 
 export function text(form: FormData, key: string, max = 200): string {

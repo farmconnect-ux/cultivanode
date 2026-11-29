@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiConfig } from "@/lib/ai-config";
 import { redactProviderError } from "@/lib/provider-error";
 import { recordAiAuditEvent } from "@/lib/ai-audit";
-import { classifyExecutionOutcome } from "@/lib/ai-audit-outcome";
+import { classifyExecutionOutcome, firstConfiguredProvider } from "@/lib/ai-audit-outcome";
 import {
   authorizeAiFarmRequest,
   verifyActiveAccount,
@@ -76,18 +76,6 @@ function mapAuditProvider(providerUsed: string): "claude" | "gemini" | "openai" 
   if (lower.includes("gemini") || lower.includes("google")) return "gemini";
   if (lower.includes("openai") || lower.includes("gpt")) return "openai";
   return "rule-engine";
-}
-
-function firstConfiguredProvider(c: Awaited<ReturnType<typeof aiConfig>>): {
-  provider: "claude" | "gemini" | "openai" | "rule-engine";
-  model: string;
-} {
-  for (const p of c.providerOrder) {
-    if (p === "claude" && c.anthropicApiKey) return { provider: "claude", model: c.claudeModels[0] ?? "claude" };
-    if (p === "gemini" && c.geminiApiKey) return { provider: "gemini", model: c.primaryModel };
-    if (p === "openai" && c.openaiApiKey) return { provider: "openai", model: c.fallbackModel };
-  }
-  return { provider: "rule-engine", model: "rule-engine" };
 }
 
 async function resolveAuthenticatedUser(

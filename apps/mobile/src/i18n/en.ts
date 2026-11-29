@@ -835,6 +835,8 @@ const en = {
       not_configured: 'Saved. Photo analysis is not set up yet.',
       no_photos: 'Saved. Add a photo next time so the AI can look at it.',
       not_found: 'Saved, but we could not find it for analysis.',
+      no_consent: 'Saved. Turn on AI help first (open the assistant and agree). Your photos are only sent to the AI after you agree.',
+      not_allowed: 'Saved. Photo analysis is not available for this account.',
       failed: 'Saved. The AI could not look at the photos just now. Try again later from the website.',
       offline: 'Saved. No connection to analyse the photos now.',
     },

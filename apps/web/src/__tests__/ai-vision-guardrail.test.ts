@@ -72,6 +72,7 @@ describe("crop vision chemical safety guardrail", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
+      expect(result.guardrailBlocked).toBe(true);
       expect(result.diagnosis.summary).toContain("potentially unsafe pesticide reference");
       expect(result.diagnosis.likely).toEqual([]);
       expect(result.diagnosis.checks).toEqual([]);

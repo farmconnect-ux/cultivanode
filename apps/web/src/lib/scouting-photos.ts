@@ -1,8 +1,15 @@
 import "server-only";
 import { getCropById } from "@cultivanode/shared";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+import type { Database } from "@cultivanode/shared";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { recordAiAuditEvent } from "@/lib/ai-audit";
+import { classifyVisionOutcome, firstConfiguredProvider, visionProviderForModel } from "@/lib/ai-audit-outcome";
+import { aiConfig } from "@/lib/ai-config";
 import { diagnoseCropPhotos, type CropImage } from "@/lib/ai-vision";
+import { authorizeAiFarmClient } from "@/lib/engines-api-helper";
 import { isOn } from "@/lib/flags";
+import { logger } from "@/lib/logger";
 
 // Scouting photos live in the private "scouting-photos" bucket under {user id}/{observation id}/…
 // Everything here runs with the farmer's own session, so storage and row policies still apply.
@@ -69,17 +76,31 @@ async function downloadImages(db: SupabaseClient, paths: string[]): Promise<Crop
   return images;
 }
 
-export type AnalyseOutcome = "done" | "off" | "not_configured" | "no_photos" | "not_found" | "failed";
+export type AnalyseOutcome = "done" | "off" | "not_configured" | "no_photos" | "not_found" | "no_consent" | "not_allowed" | "failed";
+
+const PROMPT_VERSION = "photo-diagnosis-v1";
 
 /**
  * Sends an observation's photos to the AI and stores its suggestion on the observation.
  * Pass `images` when they are already in memory (just uploaded); otherwise they are downloaded.
+ *
+ * PR-3 gate (audit 26 Nov, SC-01 / UI-AC-01): this is the one place all photo-diagnosis callers go
+ * through, so it enforces, in order: the `ai_photo_diagnosis` flag, the observation's farm (via its
+ * crop cycle, under the farmer's RLS), an active account, farm visibility and current `ai_intelligence`
+ * consent. No image leaves the server before all of these pass. Every provider attempt then writes one
+ * AI audit row, and the suggestion is only saved and shown once that row is written (fail closed).
  */
-export async function analyseObservation(db: SupabaseClient, observationId: string, language: "en" | "yo", images?: CropImage[]): Promise<AnalyseOutcome> {
+export async function analyseObservation(
+  db: SupabaseClient,
+  user: User,
+  observationId: string,
+  language: "en" | "yo",
+  images?: CropImage[],
+): Promise<AnalyseOutcome> {
   if (!(await isOn("ai_photo_diagnosis"))) return "off";
   const { data: obs } = await db
     .from("crop_observations")
-    .select("id, category, title, description, photo_urls, crop_cycles ( crop_id, farms ( state ) )")
+    .select("id, category, title, description, photo_urls, crop_cycles ( id, crop_id, farm_id, farms ( state ) )")
     .eq("id", observationId)
     .maybeSingle();
   if (!obs) return "not_found";
@@ -89,20 +110,60 @@ export async function analyseObservation(db: SupabaseClient, observationId: stri
     title: string;
     description: string;
     photo_urls: string[] | null;
-    crop_cycles: { crop_id: string; farms: { state: string | null } | null } | null;
+    crop_cycles: { id: string; crop_id: string; farm_id: string; farms: { state: string | null } | null } | null;
   };
+  // Without a crop cycle there is no farm to audit against, so the photos are not sent.
+  const cycle = o.crop_cycles;
+  if (!cycle?.farm_id) return "not_found";
+
+  const gate = await authorizeAiFarmClient(db as unknown as SupabaseClient<Database>, user, cycle.farm_id);
+  if (!gate.authorized) {
+    if (gate.reason === "no_consent") return "no_consent";
+    if (gate.reason === "inactive_account") return "not_allowed";
+    if (gate.reason === "farm_not_visible") return "not_found";
+    return "failed";
+  }
+
   const pics = images ?? (await downloadImages(db, o.photo_urls ?? []));
   if (!pics.length) return "no_photos";
-  const cropId = o.crop_cycles?.crop_id ?? "";
+  const cropId = cycle.crop_id ?? "";
   const res = await diagnoseCropPhotos(pics, {
     crop: getCropById(cropId)?.commonName ?? (cropId.replace(/_/g, " ") || "unknown crop"),
     category: o.category.replace(/_/g, " "),
     title: o.title,
     description: o.description,
-    state: o.crop_cycles?.farms?.state ?? null,
+    state: cycle.farms?.state ?? null,
     language,
   });
-  if (!res.ok) return res.error;
+  // No provider has a key, so nothing was sent anywhere and there is nothing to audit.
+  if (!res.ok && res.error === "not_configured") return "not_configured";
+
+  const c = await aiConfig();
+  const executionOutcome = classifyVisionOutcome(c, res);
+  const attempted = firstConfiguredProvider(c);
+  const traceId = randomUUID();
+  const audit = await recordAiAuditEvent(gate.caller, {
+    traceId,
+    provider: res.ok ? visionProviderForModel(c, res.model) : attempted.provider,
+    modelId: (res.ok ? res.model : attempted.model).slice(0, 128),
+    promptVersion: PROMPT_VERSION,
+    executionOutcome,
+    guardrailResult: !res.ok
+      ? { status: "error", rule_ids: [], reason_codes: ["provider_execution_failed"], blocked: false }
+      : res.guardrailBlocked
+        ? { status: "blocked", rule_ids: ["nafdac_chemical_guardrail"], reason_codes: ["prohibited_chemical"], blocked: true }
+        : { status: "passed", rule_ids: ["nafdac_chemical_guardrail"], reason_codes: [], blocked: false },
+    contextRefs: [
+      { source: "crop_observations", record_id: o.id },
+      { source: "crop_cycles", record_id: cycle.id },
+    ],
+  });
+  if (!audit.ok) {
+    logger.error("photo_diagnosis_audit_failed", { traceId, code: audit.code });
+    return "failed";
+  }
+  if (!res.ok) return "failed";
+
   const { error } = await db
     .from("crop_observations")
     .update({ ai_diagnosis: res.diagnosis, ai_model: res.model, ai_analysed_at: new Date().toISOString() })
@@ -116,5 +177,7 @@ export const ANALYSE_MESSAGE: Record<AnalyseOutcome, string> = {
   not_configured: "Photo analysis isn't set up yet.",
   no_photos: "Add a photo so the AI can look at it.",
   not_found: "Observation not found.",
+  no_consent: "Turn on AI help in Privacy settings first. Your photos are only sent to the AI after you agree.",
+  not_allowed: "Photo analysis isn't available for this account.",
   failed: "The AI couldn't look at the photos just now. Try “Analyse photos” again in a moment.",
 };
