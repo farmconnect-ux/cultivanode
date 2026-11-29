@@ -1,59 +1,70 @@
 # CultivaNode current release ledger
 
-**Evidence snapshot:** 18 November 2026 (Africa/Lagos). **GitHub implementation baseline:** `main` at `3323d6b194c2711fac7127abce1fa8382ce474f7` (Batch 02.3 merged via [PR #9](https://github.com/farmconnect-ux/cultivanode/pull/9)). **Hosted Supabase project:** CultivaNode, `vqbtnftnxyfaembwgfrk` (Production; last verified migration snapshot `20261025212753_fk_indexes_rls_initplan` on 3 November 2026). **Owner:** product and engineering maintainers.
+**Evidence snapshot:** 29 November 2026 (Africa/Lagos). **GitHub baseline:** `main` after PR #40 (FIE audit plan PR-1 to PR-4 merged). **Hosted Supabase:** Production `vqbtnftnxyfaembwgfrk`, Staging `xdbqndgwisshhjqqksbe`. Production facts below come from a read-only query on 29 Nov 2026; Staging facts from the 28 Nov parity check. **Owner:** product and engineering maintainers.
 
-This is the canonical release-status record for the product. A feature is not release-ready merely because its code exists. Each state is tracked separately:
+This is the canonical release-status record. A feature is not release-ready just because its code exists. Each state is tracked on its own:
 
-- **Repository code:** implementation present on `main`.
-- **Automated tests:** workspace unit/typecheck/lint/build checks passing in CI.
-- **Local Supabase CI:** migrations, pgTAP (`21` files, `750` assertions), concurrency, Storage API, and PostgREST RPC checks passing against isolated local Supabase in CI.
-- **Hosted Staging / Production migration:** schema/seed migration confirmed applied to the connected hosted Supabase project (unverified/untouched since the 3 November 2026 snapshot).
-- **Vercel Preview / Production:** recorded GitHub/Vercel deployment state for the PR or `main` commit.
-- **Feature switch:** live Supabase `feature_flags` value at the latest verified snapshot; a missing switch defaults off in the app.
-- **Physical Android / iOS device test:** recorded real-handset result. Automated tests and APK builds do not count as a handset pass.
-- **Live external payment gateway:** verified end-to-end callback with real Paystack/Flutterwave test or live gateway events.
-- **Field pilot:** evidence of use with real farmers/providers. Database rows alone do not establish that records came from a field pilot.
+- **Repository code:** on `main`.
+- **Automated tests:** typecheck, lint, unit (shared, web, mobile) and the local Supabase pgTAP suite pass in CI.
+- **Hosted migration:** applied to hosted Production / Staging. Since PR #29 the Supabase GitHub integration applies a migration to Production automatically when its PR merges to `main`.
+- **Vercel:** Preview per PR, Production from `main`.
+- **Feature switch:** live `feature_flags` value. A missing switch is OFF.
+- **Physical device test, live payment gateway, field pilot:** recorded separately. Automated tests and APK builds never count as a handset pass, and database rows alone never prove pilot use.
 
-## Completed stabilization and security batches on `main`
+## Shared-service snapshot (29 Nov 2026)
 
-| Batch | Scope | PR & Merge Commit | `main` CI Run | Completion / Test Record |
-|---|---|---|---|---|
-| **Batch 01** | Marketplace order security lockdown & single-settlement enforcement | [PR #6](https://github.com/farmconnect-ux/cultivanode/pull/6) (`a3179012da261a32f34d1c980c57d9b0f7303c8c`) | [44059369546](https://github.com/farmconnect-ux/cultivanode/actions/runs/44059369546) | `docs/security/BATCH_01_*.md` *(Note: 12 follow-up commits on `security/batch-01-marketplace-hardening` remain unmerged for separate review)* |
-| **Batch 02.1** | Mobile provider dispatch workflows & Vitest CI integration | [PR #7](https://github.com/farmconnect-ux/cultivanode/pull/7) (`529773da0acc6b8c30a869bc96f2961aff1fa3d9`) | [44155950274](https://github.com/farmconnect-ux/cultivanode/actions/runs/44155950274) | [BATCH_02_1_PROVIDER_DISPATCH_TEST_PLAN.md](testing/BATCH_02_1_PROVIDER_DISPATCH_TEST_PLAN.md) |
-| **Batch 02.2** | Admin Finance, Admin Support, Web API hardening, Mobile role/document uploads & Storage RLS | [PR #8](https://github.com/farmconnect-ux/cultivanode/pull/8) (`593a325d369c5fc78f6189fcb3f384385a5a98ef`) | [44258235879](https://github.com/farmconnect-ux/cultivanode/actions/runs/44258235879) | [BATCH_02_2_COMPLETION_REPORT.md](testing/BATCH_02_2_COMPLETION_REPORT.md) |
-| **Batch 02.3** | Real database integration audit, engine Zod validation & payment webhook failure handling | [PR #9](https://github.com/farmconnect-ux/cultivanode/pull/9) (`3323d6b194c2711fac7127abce1fa8382ce474f7`) | [44271925491](https://github.com/farmconnect-ux/cultivanode/actions/runs/44271925491) | [BATCH_02_3_COMPLETION_REPORT.md](testing/BATCH_02_3_COMPLETION_REPORT.md) |
+| Item | Production | Staging | Note |
+|---|---|---|---|
+| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261129000400`. |
+| Edge Functions | **8**: `agent-onboard`, `farm-weather-worker`, `integration-test`, `send-email`, `send-notifications`, `send-sms`, `verify-identity`, `weather` | 8/8 on 28 Nov | |
+| Cron jobs | `cultivanode-farm-monitors` (05:00 UTC), `cultivanode-wake-weather-worker` (04:30 UTC), `cultivanode-wake-email-worker` (every 15 min), `cultivanode-wake-sms-worker` (every min), `cultivanode-expire-bookings` (every 5 min), `cultivanode-autoconfirm-bookings` (every 15 min) | | All through the scheduler wrapper. |
+| Feature flags ON | `module_farm_map`, `module_fleet`, `module_harvest`, `module_livestock` | | |
+| Feature flags OFF | `ai_photo_diagnosis`, `marketplace_live`, `escrow_payments`, `hiring_escrow`, `marketplace_disputes`, `phone_sign_in`, `ecosystem_hubs`, `module_contracts`, `module_credit_reports`, `module_iot`, `module_irrigation`, `module_logistics`, `module_pow_log`, `module_risk`, `module_telemetry` | | `ai_photo_diagnosis` stays OFF until the PR #39 Staging check passes and the owner turns it on. |
+| Integrations | Email: Resend (farm alerts only). Weather: NiMet / Open-Meteo. SMS: `mock_sms` (test only). Identity: `mock_identity` (test only). AI: keys in Admin → Integrations (Vault-backed, PR #36). | | Selection is not proof that credentials work. |
+| AI audit (`ai_audit_events`) | 17 rows: fallback/rule-engine 10, fallback/gemini 6, blocked/gemini 1, **completed 0** | | All rows predate the PR #37 classification fix; no AI call since 24 Nov. |
+| FIE data | `farm_memory_items` 0, `agronomic_standard_documents` 0, `fie_intelligence_events` 0 | | Test-scale data only. |
+| Vercel | Hobby plan, runtime logs kept 1 hour | | Use Admin → Integrations "Check key" or `/api/ai/health` for provider diagnosis. |
+
+## Merged batches on `main`
+
+| Batch / PR | Scope | Hosted migration |
+|---|---|---|
+| Batch 01, 02.1–02.5 (PRs #6–#11, #13) | Marketplace security, provider dispatch, admin finance/support, engine validation, webhook hardening, mobile roles, account deletion; #13 reconciled the 12 follow-up Batch 01 commits | Applied. |
+| Batch 03.0–03.3 (PRs #12, #14, #18–#24) | FIE architecture, AI security, audit, Live Farm Context, persistent memory and knowledge container, admin account deletion, scheduler identity and telemetry provenance | Applied. |
+| Batch 04.0 / 04.0-H (PRs #25, #26) | Knowledge architecture; fertiliser fail-closed | No migration in #26. |
+| PR #27 | Content and knowledge workbench | Applied. |
+| Batch 03.4 (PRs #28, #29, #31) | Web and mobile assistant on the audited route, feedback, labour/livestock context, subject ambiguity | Applied (`20261125000000`). |
+| PR #30 | Redacted provider error logging | None. |
+| Batch 05 (PRs #32–#35) | Farm monitors, weather and stock monitors, mobile alerts, email alerts | Applied (`20261126000000`–`20261128000100`). |
+| PR #36 | AI provider keys in Admin | Applied (`20261129000000`, `20261129000100`). |
+| PR #37 (audit PR-1) | Honest AI audit outcomes, bounded latency (`AI_DEADLINE_MS`, `maxDuration` 60), Gemini first via `AI_PROVIDER_ORDER` | None. |
+| PR #38 (audit PR-2) | Weather into Live Farm Context via `farm_weather_for_context` | Applied (`20261129000200`). |
+| PR #39 (audit PR-3) | Photo diagnosis behind consent and AI audit | None. |
+| PR #40 (audit PR-4) | Memory follow-ups: redacting delete, per-author idempotency, farm-bound order references | `20261129000300` (applies on merge). |
 
 ## Journey ledger
 
-| User journey | Code & automated tests | Local Supabase CI | Hosted Staging / Production migration | Vercel deployment | Feature-switch state (3 Nov snapshot) | Physical device & external gateway | Field-pilot result |
-|---|---|---|---|---|---|---|---|
-| Sign up, verify identity, request roles, manage account | Web and native onboarding/auth, role requests, and native document uploads implemented (Batch 02.2); covered by Vitest & pgTAP. | Verified in CI (pgTAP `750` + Storage API `storage-api-check.mjs` + `export_my_data` PostgREST). | Core identity migrations applied through 25 Oct. `20261108120000_phone_sign_in_switch` & `20261118010000` **not confirmed applied** to hosted Staging/Production. | Vercel Production `7878765073` (`3323d6b`) `success`. | No journey flag. **Production SMS = `mock_sms`; identity = `mock_identity`**, both marked test-only. | Physical Android/iOS OTP & native picker QA **unverified / pending**. | No verified onboarding cohort or pilot outcome found. |
-| Register farms and manage crop/field operations | Real-data farm, crop-cycle, operations, inventory, livestock, worker, and farm-book screens exist; engine routes Zod-validated (Batch 02.3). | Verified in CI (`Files=21, Tests=750`). | Farm/enterprise migrations applied through 25 Oct. Agronomy governance and draft-catalogue migrations (`20261103120000`, `20261103130000`) **not confirmed applied**. | Vercel Production `7878765073` (`3323d6b`) `success`. | `module_farm_map`, `module_fleet`, `module_harvest`, `module_livestock` ON. Several advanced ecosystem modules OFF. | Physical Android/iOS farm/crop workflow QA **unverified / pending**. | No verified farm-use outcome found. |
-| Find a machinery/service provider and complete a job | W1–W4 service-job code and mobile provider dispatch (Batch 02.1) implemented; covered by Vitest (`65` mobile tests) & pgTAP. | Verified in CI (`Files=21, Tests=750`). | W1–W3 migrations applied. `20261103000000_mvp_week4_dispute_resolution` **not confirmed applied** to hosted Staging/Production. | Vercel Production `7878765073` (`3323d6b`) `success`. | `marketplace_live` ON in Oyo, Ogun, Osun, Ondo, Ekiti, and Lagos. `hiring_escrow` OFF. | Physical Android GPS/camera/proof pass **unverified**; physical iOS **not run**. | 3 Nov snapshot showed five booking rows; provenance not identified as real pilot activity. |
-| Browse goods, buy from sellers, track orders, resolve an order dispute | Goods catalogue, seller shop, checkout, fulfilment, security lockdown (Batch 01), settlement/ledger (Batch 02.2), and hardened Paystack/Flutterwave webhooks (Batch 02.3) in `main`. | Verified in CI (pgTAP `19`/`20`/`21`, `concurrency-check.mjs`, `process_payment_webhook` live RPC check). | Core marketplace migrations applied through 25 Oct. `20261103140000`, `20261117080000`, `20261118000000`, `20261118010000` **not confirmed applied**. *(12 follow-up commits on `security/batch-01-marketplace-hardening` remain unmerged.)* | Vercel Production `7878765073` (`3323d6b`) `success`. | `marketplace_live` ON for six states; `escrow_payments` OFF; `marketplace_disputes` absent/OFF. Provider selection = Flutterwave. | Physical-device checkout **unverified**; **live Paystack/Flutterwave gateway callbacks not executed in CI**. | 3 Nov snapshot showed 15 order rows; provenance not identified as real pilot activity. |
-| Ask the farm assistant or submit a crop photo | Assistant, grounding/safety guardrails, `farmerId` session binding (Batch 02.2), and photo-analysis path in `main`. | Verified in CI (`Files=21, Tests=750`). | Photo-analysis migration applied through 25 Oct. Agronomy governance/catalogue migrations **not confirmed applied**. | Vercel Production `7878765073` (`3323d6b`) `success`. | `ai_photo_diagnosis` is **ON** in production; reconcile with agronomy review gate before relying on switch. | Physical-device QA and model evaluation **unverified**. | No agronomist-reviewed field outcome or accepted-advice measure found. |
-| View weather for a farm | Weather function and NiMet/Open-Meteo adapters exist; farm app has weather integration. | Verified in CI (`10_weather.test.sql`). | Relevant weather/farm migrations applied through 25 Oct. | Vercel Production `7878765073` (`3323d6b`) `success`. | No separate weather switch reported in live flags. | Low-end device / weak-network result **unverified**. | No verified forecast-use/pilot result found. |
-| Use the native app and save work under weak/no signal | Native onboarding, hire, market, farm, roles, and document uploads exist with cache/outbox logic. Full deterministic offline sync is not proven. | Native changes verified against local CI schema; no separate sync migration recorded. | Applied through 25 Oct; post-25-Oct migrations **not confirmed applied**. | Android APK build workflow exists (`android.yml`). Store release **not verified**. | Module switches vary; offline readiness has no release switch. | Physical Android handset matrix & conflict test **unverified**; physical iOS **not run**. | No verified offline field-use result found. |
-| Staff review disputes, finances, support, agronomy & switches | Live DB-backed Admin Finance, Admin Support (Batch 02.2), dispute workstation, and agronomy governance in `main`. | Verified in CI (pgTAP `20`/`21`, deterministic `pg_locks` support concurrency, PostgREST HTTP RPC & RLS checks). | Post-25-Oct migrations (`20261103000000`–`20261118010000`) **not confirmed applied** to hosted Staging/Production. | Vercel Production `7878765073` (`3323d6b`) `success`. | `marketplace_disputes` absent/OFF; `marketplace_live` ON; `ai_photo_diagnosis` ON. | Staff workstation device/rehearsal result **unverified**. | No recorded support/arbitration pilot rehearsal result found. |
+| User journey | Code and tests | Hosted | Switch | Device / gateway | Pilot |
+|---|---|---|---|---|---|
+| Sign up, verify identity, roles, account | Live on web and native; Vitest + pgTAP | Applied | `phone_sign_in` OFF; SMS and identity are **mock** | Handset OTP **not verified** | None recorded |
+| Farms, crop cycles, operations | Live; engine routes validated | Applied | Farm map, fleet, harvest, livestock ON | Handset QA **not verified** | None recorded |
+| Hire machinery / services | Live (W1–W4, dispatch) | Applied | `marketplace_live` OFF; `hiring_escrow` OFF | Android GPS/proof **not verified**; iOS not run | None recorded |
+| Buy goods, orders, disputes | Live incl. hardened webhooks | Applied | `marketplace_live` OFF; `escrow_payments`, `marketplace_disputes` OFF | Live Paystack/Flutterwave callbacks **not run** | None recorded |
+| Ask the farm assistant | Audited route on web and mobile; consent; Live Farm Context incl. weather; feedback | Applied | No switch | Model evaluation **not done** (no golden eval) | None recorded |
+| Crop photo diagnosis | Consent + audit gate (PR #39), Gemini first | Applied | `ai_photo_diagnosis` **OFF** | **Not verified** | None recorded |
+| Farm alerts (monitors) | 6 monitors daily; inbox, mobile, email | Applied | No switch (consent-gated) | Email delivery **0 sent** | None recorded |
+| Weather for a farm | Weather function and worker; assistant reads it via RPC | Applied | No switch | Weak-network result **not verified** | None recorded |
+| Native app offline | Cache/outbox; not unified with shared sync engine | Applied | No switch | Handset conflict test **not verified** | None recorded |
+| Staff: disputes, finance, support, agronomy, AI keys | Live | Applied | `marketplace_disputes` OFF | Rehearsal **not recorded** | None recorded |
 
-## Verified shared-service snapshot
+## Release gates (open)
 
-- **Hosted Supabase migrations:** Last verified snapshot (3 November 2026) ended at `20261025212753_fk_indexes_rls_initplan`. Eight subsequent migrations in `main` (`20261103000000` through `20261118010000`, bringing the repository total to `61`) are verified against **isolated local Supabase in CI** (`Files=21, Tests=750, Result: PASS`, plus concurrency, Storage API, and PostgREST integration checks) and are **not confirmed applied** to hosted Production or Staging.
-- **Supabase Edge Functions (3 Nov snapshot):** `send-sms`, `verify-identity`, `integration-test`, `agent-onboard`, `weather`, and `send-notifications` reported ACTIVE.
-- **Live integration selection (3 Nov snapshot):** SMS `mock_sms` and identity `mock_identity` (both test-only); weather `nimet`; payment `flutterwave`; maps `google_maps`. Provider selection is not proof that credentials are live or calls succeed.
-- **Feature flags (3 Nov snapshot):** `marketplace_live` ON in six named states; `escrow_payments` OFF; `hiring_escrow` OFF; `marketplace_disputes` missing/OFF; `ai_photo_diagnosis` ON. Farm map, fleet, harvest, and livestock flags are ON; several other modules are OFF.
-- **Vercel Deployment:** Vercel Production deployment [`7878765073`](https://vercel.com/quadriolapadegmailcoms-projects/cultivanode/BjFDEfA6fvMgZbx5Pv3wBhZXNDBb) for `main` merge commit `3323d6b194c2711fac7127abce1fa8382ce474f7` (PR #9) completed with `state: "success"` (`2026-11-18T09:03:35Z`). Vercel Preview deployments also passed on PRs #6–#9.
-- **External & Device Verification:** Physical Android and iOS handset tests, live Paystack/Flutterwave gateway callbacks, and field-pilot provenance remain **unverified / pending**.
-- **Supabase advisors (3 Nov):** 10 RLS-enabled tables had no policies; 13 SECURITY DEFINER functions were callable by anon and 88 by authenticated; leaked-password protection was warned as disabled. Re-run advisors after any reviewed hosted migration.
+1. **Staging AI checks** (needs a Gemini key on Staging): 3 assistant answers logged `completed` (PR #37); weather domain not "missing" and audit `context_refs` include `weather_cache` (PR #38); one photo analysis writes one `photo-diagnosis-v1` row with `ai_photo_diagnosis` ON on Staging only (PR #39).
+2. Replace mock SMS and identity providers with verified live ones before `marketplace_live` or `phone_sign_in` go ON.
+3. Run and record real-device journeys (Android and iOS, weak connectivity) and live payment gateway callbacks.
+4. Register the assistant prompt version (`promptVersionId`) and add a golden eval before relying on AI quality claims (audit PR-7).
+5. Turn on branch protection for `main` with required CI (decision D7).
+6. Record pilot provenance: separate seeded/test rows from real users before reporting outcomes.
+7. Re-run Supabase security and performance advisors after each hosted migration.
 
-## Release gates
-
-1. Close the exposure gap before inviting real users: replace test-only SMS and identity providers with verified live configuration, or close `marketplace_live` until that is done.
-2. Review and apply the eight post-25-Oct migrations (`20261103000000` through `20261118010000`) to hosted Staging and Production through the normal reviewed migration workflow; then confirm the deployed function/schema versions and flags.
-3. Review the 12 unmerged commits on `security/batch-01-marketplace-hardening` (`8ee4f43..a8e47dc`, 5 additional marketplace migrations and fulfilment/notification fixes) in a dedicated PR.
-4. Reconcile `ai_photo_diagnosis=ON` with the agronomy review gate. Keep advice claims and photo diagnosis behind a verified, tested release decision.
-5. Run and record real-device journeys on supported Android and iOS devices and weak connectivity, including OTP, farm entry, hiring GPS/proof, native role/document uploads, checkout, order/job disputes, and retry behavior, plus live payment gateway callback tests.
-6. Record pilot provenance and outcomes: distinguish seeded/demo/test records from real users and jobs, then track completion, disputes, repeats, and support interventions.
-7. Re-run Supabase security/performance advisors after hosted migrations and document disposition of each release-relevant finding.
-
-Update this ledger only when evidence changes. Keep code, schema, deployment, feature flag, device, and pilot statuses separate. Related requirement detail remains in [requirements-matrix.md](requirements-matrix.md); this ledger overrides older status checkboxes in that file, [ROADMAP.md](ROADMAP.md), [BUILD_PLAN.md](BUILD_PLAN.md), and the README.
+Update this ledger only when evidence changes. Related detail: [FIE blueprint v1.1](architecture/fie/FIE_BLUEPRINT.md), [requirements-matrix.md](requirements-matrix.md). This ledger overrides older status checkboxes in that file, [ROADMAP.md](ROADMAP.md), [BUILD_PLAN.md](BUILD_PLAN.md) and the README.
