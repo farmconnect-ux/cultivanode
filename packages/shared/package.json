@@ -16,7 +16,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p ../../supabase/functions",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval:golden": "vitest run src/engines/ai-assistant/golden-eval"
   },
   "devDependencies": {
     "typescript": "~6.0.3",
