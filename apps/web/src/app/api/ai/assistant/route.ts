@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient as createSupabaseJs, type SupabaseClient, type User } from "@supabase/supabase-js";
 import {
+  ASSISTANT_PROMPT_VERSION,
   askGroundedAiAssistant,
   assembleGroundedEvidencePackage,
   type Database,
@@ -15,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiConfig } from "@/lib/ai-config";
 import { redactProviderError } from "@/lib/provider-error";
 import { recordAiAuditEvent } from "@/lib/ai-audit";
+import { resolveAssistantPromptVersionId } from "@/lib/ai-prompt-registry";
 import { classifyExecutionOutcome, firstConfiguredProvider } from "@/lib/ai-audit-outcome";
 import {
   authorizeAiFarmRequest,
@@ -313,7 +315,8 @@ export async function POST(req: Request) {
         traceId,
         provider: attempted.provider,
         modelId: attempted.model.slice(0, 128),
-        promptVersion: "assistant-v1",
+        promptVersion: ASSISTANT_PROMPT_VERSION,
+        promptVersionId: await resolveAssistantPromptVersionId(),
         executionOutcome: "failed",
         guardrailResult: {
           status: "error",
@@ -350,7 +353,8 @@ export async function POST(req: Request) {
       traceId,
       provider: mapAuditProvider(result.providerUsed),
       modelId: (result.modelUsed || "rule-engine").slice(0, 128),
-      promptVersion: "assistant-v1",
+      promptVersion: ASSISTANT_PROMPT_VERSION,
+      promptVersionId: await resolveAssistantPromptVersionId(),
       executionOutcome,
       guardrailResult: {
         status: result.passedSafetyGuardrail ? "passed" : "blocked",
