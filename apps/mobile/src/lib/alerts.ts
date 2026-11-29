@@ -15,6 +15,7 @@ export const FARM_ALERT_KINDS = [
   'farm_weather_risk',
   'farm_stock_low',
   'farm_stock_expiring',
+  'farm_stock_shortfall',
 ] as const;
 
 export type FarmAlertKind = (typeof FARM_ALERT_KINDS)[number];

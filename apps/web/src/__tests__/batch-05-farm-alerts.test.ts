@@ -10,12 +10,13 @@ import yo from "@/i18n/dictionaries/yo";
  */
 const KINDS = [
   "farm_operation_upcoming", "farm_operation_overdue", "farm_task_overdue", "farm_soil_test_needed",
-  "farm_weather_risk", "farm_stock_low", "farm_stock_expiring",
+  "farm_weather_risk", "farm_stock_low", "farm_stock_expiring", "farm_stock_shortfall",
 ] as const;
 const root = resolve(__dirname, "../../../..");
 const migration = [
   "supabase/migrations/20261126000000_batch_05_farm_monitors.sql",
   "supabase/migrations/20261127000000_batch_05_weather_and_stock_monitors.sql",
+  "supabase/migrations/20261129000600_operation_inputs_and_shortfall.sql",
 ].map((f) => readFileSync(resolve(root, f), "utf8")).join("\n");
 
 describe("Batch 05 farm alerts in the inbox", () => {

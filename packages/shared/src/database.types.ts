@@ -3171,6 +3171,7 @@ export type Database = {
           id: string
           inventory_id: string
           notes: string | null
+          operation_id: string | null
           quantity: number
           recorded_by: string | null
           reference_order_id: string | null
@@ -3188,6 +3189,7 @@ export type Database = {
           id?: string
           inventory_id: string
           notes?: string | null
+          operation_id?: string | null
           quantity: number
           recorded_by?: string | null
           reference_order_id?: string | null
@@ -3205,6 +3207,7 @@ export type Database = {
           id?: string
           inventory_id?: string
           notes?: string | null
+          operation_id?: string | null
           quantity?: number
           recorded_by?: string | null
           reference_order_id?: string | null
@@ -3213,6 +3216,13 @@ export type Database = {
           unit_cost_kobo?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "farm_inventory_transactions_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "crop_cycle_operations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "farm_inventory_transactions_crop_cycle_id_fkey"
             columns: ["crop_cycle_id"]
@@ -9759,6 +9769,15 @@ export type Database = {
           p_quantity: number
           p_transaction_type: string
           p_unit_cost_kobo?: number
+        }
+        Returns: Json
+      }
+      record_operation_input: {
+        Args: {
+          p_inventory_id: string
+          p_notes?: string
+          p_operation_id: string
+          p_quantity: number
         }
         Returns: Json
       }

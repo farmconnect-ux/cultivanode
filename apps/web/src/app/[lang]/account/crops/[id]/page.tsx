@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { addCropOperation, addSuggestedOperations, completeCropOperation, logObservation, recordHarvest, setCropOperationStatus, updateCropStage, updatePlantCount } from "@/actions/farm-ops";
+import { addCropOperation, addSuggestedOperations, completeCropOperation, logObservation, planOperationInput, recordHarvest, recordOperationInput, setCropOperationStatus, updateCropStage, updatePlantCount } from "@/actions/farm-ops";
 import { Icon } from "@/components/ds/icon";
 import { PageHeader } from "@/components/ds/page-header";
 import { ActionButton, ActionDialog } from "@/components/live/action-form";
@@ -65,6 +65,34 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
       : Promise.resolve({ data: null }),
     supabase.from("farm_plan_actual_variances").select("*").eq("crop_cycle_id", id),
   ]);
+
+  // Audit PR-6b: farm stock for planning and recording inputs, and what was recorded as used on each operation.
+  const opIds = (ops ?? []).map((o) => o.id);
+  const [{ data: stock }, { data: used }] = await Promise.all([
+    supabase.from("farm_inventory").select("id, item_name, unit, quantity, reserved_quantity").eq("farm_id", c.farm_id).order("item_name").limit(200),
+    opIds.length > 0
+      ? supabase.from("farm_inventory_transactions").select("operation_id, inventory_id, quantity").in("operation_id", opIds).eq("transaction_type", "consumption")
+      : Promise.resolve({ data: [] as { operation_id: string | null; inventory_id: string; quantity: number }[] }),
+  ]);
+  const stockById = new Map((stock ?? []).map((s) => [s.id, s]));
+  const stockOptions = (stock ?? []).map((s) => ({
+    value: s.id,
+    label: `${s.item_name} (${num(Math.max(0, Number(s.quantity) - Number(s.reserved_quantity ?? 0)))} ${s.unit} free)`,
+  }));
+  const usedByOp = new Map<string, Map<string, number>>();
+  for (const u of used ?? []) {
+    if (!u.operation_id) continue;
+    const m = usedByOp.get(u.operation_id) ?? new Map<string, number>();
+    m.set(u.inventory_id, (m.get(u.inventory_id) ?? 0) + Number(u.quantity));
+    usedByOp.set(u.operation_id, m);
+  }
+  const plannedOf = (raw: unknown) =>
+    (Array.isArray(raw) ? raw : []).flatMap((e) => {
+      if (!e || typeof e !== "object") return [];
+      const r = e as Record<string, unknown>;
+      const name = typeof r.name === "string" ? r.name : "";
+      return name ? [{ name, quantity: typeof r.quantity === "number" ? r.quantity : null, unit: typeof r.unit === "string" ? r.unit : "", inventoryId: typeof r.inventory_id === "string" ? r.inventory_id : null }] : [];
+    });
 
   const total = Math.max(1, (Date.parse(c.expected_harvest_date) - Date.parse(c.planting_date)) / 86_400_000);
   const elapsed = Math.max(0, Math.round((nowMs() - Date.parse(c.planting_date)) / 86_400_000));
@@ -210,8 +238,70 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
                   { label: "Date", cell: (o) => formatDay(o.scheduled_date, lang) },
                   { label: "Operation", cell: (o) => <span className="font-medium">{o.name}</span> },
                   { label: "Stage", cell: (o) => o.stage },
+                  {
+                    label: "Inputs",
+                    cell: (o) => {
+                      const planned = plannedOf(o.required_inputs);
+                      const usedHere = [...(usedByOp.get(o.id) ?? new Map<string, number>())];
+                      if (planned.length === 0 && usedHere.length === 0) return "—";
+                      return (
+                        <div className="max-w-xs text-body-sm">
+                          {planned.map((p, i) => (
+                            <p key={`p${i}`}>
+                              Planned: {p.name}
+                              {p.quantity !== null ? ` ${num(p.quantity)} ${p.unit}` : ""}
+                            </p>
+                          ))}
+                          {usedHere.map(([itemId, q]) => (
+                            <p key={itemId} className="font-medium">
+                              Used: {stockById.get(itemId)?.item_name ?? "Stock item"} {num(q)} {stockById.get(itemId)?.unit ?? ""}
+                            </p>
+                          ))}
+                        </div>
+                      );
+                    },
+                  },
                   { label: "Cost", numeric: true, cell: (o) => (o.actual_cost_kobo ? naira(o.actual_cost_kobo) : "—") },
                   { label: "Status", cell: (o) => <Status value={o.status} /> },
+                  {
+                    label: "",
+                    cell: (o) =>
+                      o.status === "skipped" || o.status === "cancelled" ? null : (
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {stockOptions.length > 0 && (
+                            <ActionDialog
+                              title="Record input used"
+                              description="Takes the amount off your farm stock and links it to this operation."
+                              trigger="Used"
+                              icon="inventory_2"
+                              tone="ghost"
+                              action={recordOperationInput}
+                              hidden={{ lang, operation_id: o.id }}
+                              fields={[
+                                { name: "inventory_id", label: "Stock item", type: "select", required: true, options: stockOptions },
+                                { name: "quantity", label: "Amount used", type: "number", step: "0.001", min: 0.001, required: true },
+                                { name: "notes", label: "Notes", type: "textarea" },
+                              ]}
+                            />
+                          )}
+                          {o.status !== "completed" && stockOptions.length > 0 && (
+                            <ActionDialog
+                              title="Plan an input"
+                              description="We warn you when a job in the next 7 days needs more than your free stock. Enter 0 to remove an item."
+                              trigger="Plan input"
+                              icon="add_task"
+                              tone="ghost"
+                              action={planOperationInput}
+                              hidden={{ lang, operation_id: o.id }}
+                              fields={[
+                                { name: "inventory_id", label: "Stock item", type: "select", required: true, options: stockOptions },
+                                { name: "quantity", label: "Amount needed", type: "number", step: "0.001", min: 0, required: true },
+                              ]}
+                            />
+                          )}
+                        </div>
+                      ),
+                  },
                   {
                     label: "",
                     cell: (o) =>

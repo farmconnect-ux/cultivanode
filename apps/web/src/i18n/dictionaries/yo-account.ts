@@ -698,6 +698,7 @@ const yoAccount: typeof enAccount = {
         farm_weather_risk: "Ewu ojú ọjọ́ ní {name}: a ti ṣètò {title} fún {date}, àsọtẹ́lẹ̀ ojú ọjọ́ sì fi {note} hàn. Ronú láti sún un sí ọjọ́ tí ó gbẹ, tí afẹ́fẹ́ kò le.",
         farm_stock_low: "Ohun èlò ti fẹ́ tán ní {name}: {title} kù sí {note}. Ra òmíràn kí iṣẹ́ rẹ tó ń bọ̀ tó nílò rẹ̀.",
         farm_stock_expiring: "{title} ní {name} yóò bàjẹ́ ní {date}. Lò ó ṣáájú ọjọ́ náà tàbí kí o yà á sọ́tọ̀.",
+        farm_stock_shortfall: "{title} kò tó ní {name} fún iṣẹ́ láti {date}: èyí tí a nílò / èyí tó wà ni {note}. Ra òmíràn tàbí yí ètò padà ṣáájú ọjọ́ náà.",
         marketplace_order_placed: "Àṣẹ tuntun {order_number} láti ọ̀dọ̀ {name}: {title}. Ṣàyẹ̀wò ìsanwó kí o sì pèsè àṣẹ náà.",
         marketplace_order_confirmed: "Olùtajà ti fìdí àṣẹ {order_number} múlẹ̀, ó sì ń pèsè rẹ̀.",
         marketplace_order_preparing: "Olùtajà ń pèsè àṣẹ {order_number}.",
