@@ -15,7 +15,7 @@ This is the canonical release-status record. A feature is not release-ready just
 
 | Item | Production | Staging | Note |
 |---|---|---|---|
-| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261129000500`. |
+| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261129000600`. |
 | Edge Functions | **8**: `agent-onboard`, `farm-weather-worker`, `integration-test`, `send-email`, `send-notifications`, `send-sms`, `verify-identity`, `weather` | 8/8 on 28 Nov | |
 | Cron jobs | `cultivanode-farm-monitors` (05:00 UTC), `cultivanode-wake-weather-worker` (04:30 UTC), `cultivanode-wake-email-worker` (every 15 min), `cultivanode-wake-sms-worker` (every min), `cultivanode-expire-bookings` (every 5 min), `cultivanode-autoconfirm-bookings` (every 15 min) | | All through the scheduler wrapper. |
 | Feature flags ON | `module_farm_map`, `module_fleet`, `module_harvest`, `module_livestock` | | |
@@ -42,7 +42,8 @@ This is the canonical release-status record. A feature is not release-ready just
 | PR #39 (audit PR-3) | Photo diagnosis behind consent and AI audit | None. |
 | PR #40 (audit PR-4) | Memory follow-ups: redacting delete, per-author idempotency, farm-bound order references | Applied (`20261129000300`, verified 29 Nov). |
 | PR #41, #42 (audit PR-5, PR-7a) | Ledger and blueprint truth pass; assistant golden eval v0 | None. |
-| Audit PR-7b | AI governance page (prompt registration, outcome and feedback counts); audit rows link to the registered prompt | `20261129000400` (applies on merge). |
+| PR #43 (audit PR-7b) | AI governance page (prompt registration, outcome and feedback counts); audit rows link to the registered prompt | `20261129000400` (applied on merge). |
+| Audit PR-6a | Live Farm Context: equipment domain (`farm_equipment_assets`, LFC domain 13); planned inputs and notes on operations | `20261129000500` (applies on merge). |
 
 ## Journey ledger
 

@@ -80,6 +80,8 @@ export const ALLOWED_AUDIT_CONTEXT_SOURCES = [
   'farm_workers',
   'farm_attendance_records',
   'farm_livestock_groups',
+  // Audit PR-6a (migration 20261129000500): equipment domain.
+  'farm_equipment_assets',
 ] as const;
 
 export type AllowedAuditContextSource = (typeof ALLOWED_AUDIT_CONTEXT_SOURCES)[number];
@@ -243,7 +245,17 @@ export interface CropOperationRecord {
   status: string;
   scheduledDate: string;
   completedDate: string | null;
+  /** Audit PR-6a: inputs planned for the operation (`required_inputs`). Planned, not proof of application. */
+  plannedInputs?: PlannedOperationInput[];
+  /** Audit PR-6a: the farmer's free-text note on the operation, trimmed. Untrusted text. */
+  notes?: string | null;
   state: ContextState;
+}
+
+export interface PlannedOperationInput {
+  name: string;
+  quantity: number | null;
+  unit: string | null;
 }
 
 export interface WeatherDomainData {
@@ -303,6 +315,22 @@ export interface EquipmentTelemetryDomainData {
   }>;
   validSensorReadingsCount: number;
   excludedFaultyReadingsCount: number;
+  /**
+   * Audit PR-6a (LFC domain 13): non-machinery equipment such as knapsack sprayers, pumps, scales, PPE
+   * and hand tools, as the farmer recorded it. Optional so older snapshots still type-check.
+   */
+  equipmentAssets?: EquipmentAssetRecord[];
+}
+
+export interface EquipmentAssetRecord {
+  equipmentId: string;
+  name: string;
+  category: string;
+  quantity: number;
+  condition: string;
+  /** True when the farmer marked it needs_repair or damaged, or recorded a quantity of 0. */
+  needsAttention: boolean;
+  state: ContextState;
 }
 
 export interface FarmerObservationsDomainData {

@@ -22,6 +22,7 @@ import {
   type CropIdentityDomainData,
   type CropOperationRecord,
   type DomainContextSection,
+  type EquipmentAssetRecord,
   type EquipmentTelemetryDomainData,
   type FarmContextDomain,
   type FarmInventoryDomainData,
@@ -32,6 +33,7 @@ import {
   type LivestockDomainData,
   type LiveFarmContextSnapshot,
   type MachineryUsageLogInput,
+  type PlannedOperationInput,
   type QueryErrorKind,
   type SoilChemistryDomainData,
   type SoilMoistureDomainData,
@@ -667,7 +669,7 @@ async function loadCropIdentityDomain(
       try {
         const { data: ops, error: opsError } = await client
           .from("crop_cycle_operations")
-          .select("id, crop_cycle_id, name, operation_type, stage, status, scheduled_date, completed_date, created_at")
+          .select("id, crop_cycle_id, name, operation_type, stage, status, scheduled_date, completed_date, created_at, required_inputs, notes")
           .in("crop_cycle_id", cycleIds)
           .order("scheduled_date", { ascending: false })
           .limit(MAX_DOMAIN_ROWS);
@@ -693,6 +695,8 @@ async function loadCropIdentityDomain(
               status: typeof o.status === "string" ? o.status.trim().toLowerCase() : "",
               scheduledDate: o.scheduled_date,
               completedDate: o.completed_date,
+              plannedInputs: parsePlannedInputs(o.required_inputs),
+              notes: typeof o.notes === "string" && o.notes.trim() ? o.notes.trim().slice(0, 500) : null,
               // Farmer-recorded; a "completed" row is a claim that the work was done, not verification.
               state: "unverified_provisional" as const,
             }));
@@ -1301,7 +1305,7 @@ async function loadEquipmentTelemetryDomain(
     return makeErrorSection(domain, plotsError.message, plotsError.kind, "core_query_error");
   }
   try {
-    const [assetsRes, usageResult, machTelRes, iotRes] = await Promise.all([
+    const [assetsRes, usageResult, machTelRes, iotRes, equipmentRes] = await Promise.all([
       client
         .from("farm_machinery_assets")
         .select("id, name, category, current_status, engine_hours, updated_at")
@@ -1325,8 +1329,18 @@ async function loadEquipmentTelemetryDomain(
             .order("source_timestamp", { ascending: false })
             .limit(100)
         : Promise.resolve({ data: [], error: null }),
+      // Audit PR-6a (LFC domain 13): non-machinery equipment.
+      client
+        .from("farm_equipment_assets")
+        .select("id, equipment_name, category, quantity, condition, created_at")
+        .eq("farm_id", farmId)
+        .order("created_at", { ascending: false })
+        .limit(MAX_DOMAIN_ROWS),
     ]);
 
+    if (equipmentRes.error) {
+      return makeErrorSection(domain, "Failed to retrieve farm equipment.", classifyQueryError(equipmentRes.error));
+    }
     if (assetsRes.error) {
       return makeErrorSection(domain, "Failed to retrieve farm machinery assets.", classifyQueryError(assetsRes.error));
     }
@@ -1490,22 +1504,63 @@ async function loadEquipmentTelemetryDomain(
       sourceRefs.push({ source: "telemetry_readings", record_id: r.id, observed_at: r.source_timestamp });
     }
 
+    const equipmentAssets: EquipmentAssetRecord[] = (equipmentRes.data ?? []).map((e) => {
+      sourceRefs.push({ source: "farm_equipment_assets", record_id: e.id, observed_at: e.created_at });
+      return {
+        equipmentId: e.id,
+        name: e.equipment_name,
+        category: e.category,
+        quantity: e.quantity,
+        condition: e.condition,
+        needsAttention: e.condition === "needs_repair" || e.condition === "damaged" || e.quantity === 0,
+        // Farmer-recorded inventory of tools; nothing verifies it.
+        state: "unverified_provisional" as const,
+      };
+    });
+    const hasAny = machinery.length > 0 || validReadings.length > 0 || equipmentAssets.length > 0;
+
     return {
       domain,
-      status: machinery.length > 0 || validReadings.length > 0 ? (usageResult.isComplete ? "ok" : "partial") : "empty",
+      status: hasAny ? (usageResult.isComplete ? "ok" : "partial") : "empty",
       data: {
         machinery,
         validSensorReadingsCount: validReadings.length,
         excludedFaultyReadingsCount: excludedFaulty.length,
+        equipmentAssets,
       },
       sourceRefs: normalizeAuditContextReferences(sourceRefs),
       conflicts,
-      missingFields: machinery.length === 0 && validReadings.length === 0 ? ["equipment_and_telemetry"] : [],
+      missingFields: hasAny ? [] : ["equipment_and_telemetry"],
       validationIssues,
     };
   } catch {
     return makeErrorSection(domain, "Unexpected error retrieving equipment and IoT telemetry domain.");
   }
+}
+
+/**
+ * Audit PR-6a: `crop_cycle_operations.required_inputs` is free-form jsonb. Keep only entries with a
+ * name, a finite non-negative quantity (or none) and a short unit; drop anything else rather than guess.
+ */
+export function parsePlannedInputs(raw: unknown): PlannedOperationInput[] {
+  if (!Array.isArray(raw)) return [];
+  const out: PlannedOperationInput[] = [];
+  for (const item of raw.slice(0, 20)) {
+    if (typeof item === "string") {
+      const name = item.trim().slice(0, 120);
+      if (name) out.push({ name, quantity: null, unit: null });
+      continue;
+    }
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    const nameRaw = r.name ?? r.product ?? r.item;
+    const name = typeof nameRaw === "string" ? nameRaw.trim().slice(0, 120) : "";
+    if (!name) continue;
+    const q = typeof r.quantity === "number" ? r.quantity : typeof r.quantity === "string" ? Number(r.quantity) : NaN;
+    const unit = typeof r.unit === "string" && r.unit.trim() ? r.unit.trim().slice(0, 20) : null;
+    out.push({ name, quantity: Number.isFinite(q) && q >= 0 ? q : null, unit });
+  }
+  return out;
 }
 
 async function loadFarmerObservationsDomain(
