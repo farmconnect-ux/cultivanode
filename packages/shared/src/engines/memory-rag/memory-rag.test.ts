@@ -606,3 +606,61 @@ describe('Batch 03.2G Finding 5 — Complete Untrusted Evidence Boundary & Adver
     }
   });
 });
+
+describe('PR-4 (FIE audit 26 Nov) — profile memory follow-ups', () => {
+  const farmId = 'farm-pr4';
+  const mem = (overrides: Partial<FarmMemoryItemRecord>): FarmMemoryItemRecord => ({
+    id: 'm',
+    memoryScope: 'profile',
+    farmId: null,
+    profileId: 'u1',
+    category: 'preference',
+    memoryType: 'language',
+    title: 'Prefers short answers',
+    structuredContent: {},
+    sourceKind: 'farmer_explicit',
+    sourceRefs: [],
+    lifecycleStatus: 'confirmed',
+    verificationStatus: 'confirmed',
+    confidence: 0.9,
+    syncState: 'synced',
+    createdBy: 'u1',
+    confirmedBy: 'u1',
+    confirmedAt: '2026-11-01T00:00:00Z',
+    updatedBy: 'u1',
+    expiresAt: null,
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-01T00:00:00Z',
+    similarityScore: 0.8,
+    ...overrides,
+  });
+
+  const pkg = assembleGroundedEvidencePackage({
+    liveFarmContext: makeEmptySnapshot(farmId),
+    memories: [
+      mem({ id: 'profile-confirmed' }),
+      mem({ id: 'profile-proposed', lifecycleStatus: 'proposed', verificationStatus: 'provisional', sourceKind: 'ai_inferred' }),
+      mem({ id: 'farm-confirmed', memoryScope: 'farm', farmId, profileId: null, category: 'semantic', memoryType: 'soil' }),
+    ],
+    publishedStandards: [],
+    assembledAt: '2026-11-29T00:00:00Z',
+  });
+
+  it('treats only confirmed profile memories as preferences', () => {
+    expect(pkg.profilePreferences.map((m) => m.id)).toEqual(['profile-confirmed']);
+    expect(pkg.provisionalMemories.map((m) => m.id)).toEqual(['profile-proposed']);
+  });
+
+  it('labels an unconfirmed profile memory with its scope in the prompt', () => {
+    const prompt = buildGroundedPrompt('What next?', { farmerId: 'u1', cropId: 'maize', zone: 'derived_savanna' }, 'en', pkg);
+    expect(prompt.userPrompt).toMatch(/"id":\s*"profile-proposed",\s*"scope":\s*"profile"/);
+  });
+
+  it('keeps profile-scope IDs out of the farm audit', () => {
+    expect(pkg.memoryItemIds).toEqual(['farm-confirmed']);
+    const memoryRefs = pkg.auditContextRefs.filter((r) => r.source === 'farm_memory_items').map((r) => r.record_id);
+    expect(memoryRefs).toEqual(['farm-confirmed']);
+    // Retrieval still reports every memory that was used.
+    expect(pkg.retrievalOutcomes.persistentMemory.count).toBe(3);
+  });
+});
