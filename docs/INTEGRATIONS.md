@@ -69,7 +69,10 @@ Apps (NIN/BVN/bank) ------------------------------------------------------------
 
 ## AI models (farm assistant and photo checks)
 Admin > Integrations > AI models holds the Claude, Gemini and OpenAI keys (in Vault) and optional model names.
-All three are used in order: Claude, then Gemini, then OpenAI, then built-in advice. The Next.js server reads
+They are used in order: Gemini, then Claude, then OpenAI, then built-in advice. Set `AI_PROVIDER_ORDER`
+(e.g. `claude,gemini,openai`) in Vercel to change it; a provider with no key is skipped, not counted as a
+failure. All attempts together stop at `AI_DEADLINE_MS` (default 25000), inside the route's 60 s limit. The
+Next.js server reads
 them through `ai_provider_runtime()` (service role, `SUPABASE_SECRET_KEY`) and caches them for a minute, so a
 new key works within a minute without a redeploy. A provider with no key saved there uses its Vercel variable
 (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`). **Check key** sends a 1-token request and says

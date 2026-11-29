@@ -1,10 +1,12 @@
 import "server-only";
-import { DEFAULT_CLAUDE_MODELS } from "@cultivanode/shared";
+import { DEFAULT_CLAUDE_MODELS, normaliseProviderOrder, type AiLlmProvider } from "@cultivanode/shared";
 import { logger } from "@/lib/logger";
 import { createServiceClient } from "@/lib/supabase/admin";
 
 // One place for the AI keys and models, read on the server only (keys never reach the browser).
-// Order of use: Claude (model, then second model), then Gemini, then OpenAI, then the built-in rule-based advice.
+// Order of use: AI_PROVIDER_ORDER (default "gemini,claude,openai"; Claude tries its model, then its second
+// model), then the built-in rule-based advice. Providers with no key are skipped. All attempts together stop
+// at AI_DEADLINE_MS (default 25 s) so the assistant route stays inside its 60 s limit.
 //
 // Keys and models come from Admin > Integrations > AI (Vault, read through ai_provider_runtime) and are cached
 // for a minute, so a changed key works within a minute without a redeploy. For each provider with no key saved
@@ -18,6 +20,10 @@ export type AiConfig = {
   primaryModel: string;
   fallbackModel: string;
   timeoutMs: number;
+  /** Which provider to try first, second, third. Always holds all three. */
+  providerOrder: AiLlmProvider[];
+  /** One budget for all provider attempts in a request. */
+  deadlineMs: number;
   /** Where each key came from, for the health check. Never the key itself. */
   sources: Record<"claude" | "gemini" | "openai", "admin" | "env" | "none">;
 };
@@ -56,6 +62,8 @@ export function buildAiConfig(rt: AiRuntime, env: Record<string, string | undefi
     primaryModel: model("gemini") ?? clean(env.AI_PRIMARY_MODEL) ?? "gemini-flash-latest",
     fallbackModel: model("openai") ?? clean(env.AI_FALLBACK_MODEL) ?? "gpt-4o-mini",
     timeoutMs: Number(env.AI_TIMEOUT_MS) || 30000,
+    providerOrder: normaliseProviderOrder(clean(env.AI_PROVIDER_ORDER)),
+    deadlineMs: Number(env.AI_DEADLINE_MS) || 25000,
     sources: {
       claude: source(anthropicAdmin, anthropicApiKey),
       gemini: source(geminiAdmin, geminiApiKey),

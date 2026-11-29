@@ -47,7 +47,7 @@ const KIND_TITLES: Record<Kind, { title: string; intro: string }> = {
   ai: {
     title: "AI models",
     intro:
-      "The farm assistant and photo checks ask Claude first, then Gemini, then OpenAI, then use built-in advice. A new key works within a minute, with no redeploy. A provider with no key here keeps using the key in the Vercel settings, if there is one; press Check key to see which one is in use.",
+      "The farm assistant and photo checks ask Gemini first, then Claude, then OpenAI, then use built-in advice (the order can be changed with AI_PROVIDER_ORDER in Vercel). A new key works within a minute, with no redeploy. A provider with no key here keeps using the key in the Vercel settings, if there is one; press Check key to see which one is in use.",
   },
   payment: { title: "Payment Gateways & Escrow Settlements", intro: "Paystack (Nigerian cards & bank transfer), Flutterwave (Pan-African mobile money & USSD), and Stripe (international cards)." },
   maps: { title: "Geospatial & Mapping (Google Maps Platform)", intro: "Centrally configured Google Maps Platform for sub-meter cadastral boundary delineation, satellite imagery, and geocoding." },

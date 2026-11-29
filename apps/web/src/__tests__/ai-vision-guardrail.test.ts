@@ -47,6 +47,8 @@ describe("crop vision chemical safety guardrail", () => {
       primaryModel: "gemini-test",
       fallbackModel: "openai-test",
       timeoutMs: 1000,
+      // These tests answer in Claude's format, so ask Claude first.
+      providerOrder: ["claude", "gemini", "openai"],
     });
   });
 
@@ -100,5 +102,27 @@ describe("crop vision chemical safety guardrail", () => {
     expect(result).toEqual({ ok: false, error: "failed" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(mocks.loggerError).toHaveBeenCalledWith("ai_vision_guardrail_failed", { model: "claude-sonnet-test" });
+  });
+
+  it("follows the configured provider order (Gemini first by default)", async () => {
+    mocks.aiConfig.mockReturnValueOnce({
+      anthropicApiKey: "test-anthropic-key",
+      geminiApiKey: "test-gemini-key",
+      openaiApiKey: "test-openai-key",
+      claudeModels: ["claude-sonnet-test", "claude-haiku-test"],
+      primaryModel: "gemini-test",
+      fallbackModel: "openai-test",
+      timeoutMs: 1000,
+      providerOrder: ["gemini", "claude", "openai"],
+    });
+    const fetchMock = vi.fn(async () => new Response("unavailable", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await diagnoseCropPhotos(
+      [{ mime: "image/jpeg", base64: "aGVsbG8=" }],
+      { crop: "maize", category: "pest", title: "Leaf damage", description: "", state: "Oyo", language: "en" },
+    );
+    const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(urls[0]).toContain("generativelanguage.googleapis.com");
+    expect(urls[1]).toContain("api.anthropic.com");
   });
 });

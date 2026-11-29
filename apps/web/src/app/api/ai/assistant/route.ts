@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiConfig } from "@/lib/ai-config";
 import { redactProviderError } from "@/lib/provider-error";
 import { recordAiAuditEvent } from "@/lib/ai-audit";
+import { classifyExecutionOutcome } from "@/lib/ai-audit-outcome";
 import {
   authorizeAiFarmRequest,
   verifyActiveAccount,
@@ -47,6 +48,9 @@ import { supabaseEnv } from "@/lib/supabase/env";
  *    - Never fabricates a farm ID and never executes an unaudited AI completion.
  */
 
+// Worst case is bounded by AI_DEADLINE_MS (default 25 s) for all provider attempts, plus context loading.
+export const maxDuration = 60;
+
 const AssistantBodySchema = z.object({
   traceId: z.string().uuid("traceId must be a valid UUID.").optional(),
   query: z.string().max(4000).optional(),
@@ -72,6 +76,18 @@ function mapAuditProvider(providerUsed: string): "claude" | "gemini" | "openai" 
   if (lower.includes("gemini") || lower.includes("google")) return "gemini";
   if (lower.includes("openai") || lower.includes("gpt")) return "openai";
   return "rule-engine";
+}
+
+function firstConfiguredProvider(c: Awaited<ReturnType<typeof aiConfig>>): {
+  provider: "claude" | "gemini" | "openai" | "rule-engine";
+  model: string;
+} {
+  for (const p of c.providerOrder) {
+    if (p === "claude" && c.anthropicApiKey) return { provider: "claude", model: c.claudeModels[0] ?? "claude" };
+    if (p === "gemini" && c.geminiApiKey) return { provider: "gemini", model: c.primaryModel };
+    if (p === "openai" && c.openaiApiKey) return { provider: "openai", model: c.fallbackModel };
+  }
+  return { provider: "rule-engine", model: "rule-engine" };
 }
 
 async function resolveAuthenticatedUser(
@@ -183,7 +199,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const resolvedCropId = verifiedCtxRes.verifiedCropId ?? body.context?.cropId;
+    // Only the server-verified crop counts. A client-sent cropId is an assertion checked by the resolver
+    // above; it never becomes the crop on its own (audit 26 Nov, route.ts:186).
+    const resolvedCropId = verifiedCtxRes.verifiedCropId ?? undefined;
     const resolvedZone = verifiedCtxRes.verifiedZone;
     const resolvedStageName = verifiedCtxRes.verifiedGrowthStage;
     const resolvedPlotId = verifiedCtxRes.verifiedPlotId;
@@ -294,15 +312,19 @@ export async function POST(req: Request) {
         primaryModel: c.primaryModel,
         fallbackModel: c.fallbackModel,
         timeoutMs: c.timeoutMs,
+        providerOrder: c.providerOrder,
+        deadlineMs: c.deadlineMs,
       });
     } catch (providerErr) {
       const errMsg = providerErr instanceof Error ? providerErr.message : "AI provider execution failed.";
       logger.error("ai_assistant_provider_failed", { traceId, message: errMsg });
 
+      // Attribute the failure to the first provider that would actually have been called.
+      const attempted = firstConfiguredProvider(c);
       const failedAudit = await recordAiAuditEvent(verifiedFarmCaller, {
         traceId,
-        provider: mapAuditProvider(c.primaryModel || "rule-engine"),
-        modelId: (c.primaryModel || "rule-engine").slice(0, 128),
+        provider: attempted.provider,
+        modelId: attempted.model.slice(0, 128),
         promptVersion: "assistant-v1",
         executionOutcome: "failed",
         guardrailResult: {
@@ -334,11 +356,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const executionOutcome = !result.passedSafetyGuardrail
-      ? "blocked"
-      : result.providerErrors.length > 0
-        ? "fallback"
-        : "completed";
+    const executionOutcome = classifyExecutionOutcome(result);
 
     const audit = await recordAiAuditEvent(verifiedFarmCaller, {
       traceId,
