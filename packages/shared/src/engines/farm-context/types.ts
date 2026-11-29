@@ -233,6 +233,8 @@ export interface CropIdentityDomainData {
   recentOperations?: CropOperationRecord[];
   /** `error` when the operations query failed: the history is unknown, not empty. */
   operationsQueryStatus?: 'ok' | 'empty' | 'error' | 'skipped';
+  /** Audit PR-6b: whether recorded input use could be read. On 'error' no operation carries appliedInputs. */
+  appliedInputsQueryStatus?: 'ok' | 'error' | 'skipped';
 }
 
 export interface CropOperationRecord {
@@ -249,7 +251,19 @@ export interface CropOperationRecord {
   plannedInputs?: PlannedOperationInput[];
   /** Audit PR-6a: the farmer's free-text note on the operation, trimmed. Untrusted text. */
   notes?: string | null;
+  /**
+   * Audit PR-6b (decision D5): stock the farmer recorded as used on this operation (consumptions in
+   * `farm_inventory_transactions` linked by `operation_id`), summed per stock item. Farmer-recorded.
+   */
+  appliedInputs?: AppliedOperationInput[];
   state: ContextState;
+}
+
+export interface AppliedOperationInput {
+  inventoryId: string;
+  name: string;
+  quantity: number;
+  unit: string | null;
 }
 
 export interface PlannedOperationInput {

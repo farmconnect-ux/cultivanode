@@ -696,6 +696,7 @@ const enAccount = {
         farm_weather_risk: "Weather risk on {name}: {title} is planned for {date}, and the forecast shows {note}. Consider moving it to a drier, calmer day.",
         farm_stock_low: "Low stock on {name}: {title} is down to {note}. Restock before your next job needs it.",
         farm_stock_expiring: "{title} on {name} expires on {date}. Use it before then or set it aside.",
+        farm_stock_shortfall: "Not enough {title} on {name} for the jobs from {date}: needed / free is {note}. Buy more or change the plan before then.",
         marketplace_order_placed: "New order {order_number} from {name}: {title}. Review payment and prepare the order.",
         marketplace_order_confirmed: "The seller confirmed order {order_number} and is preparing it.",
         marketplace_order_preparing: "The seller is preparing order {order_number}.",

@@ -67,7 +67,7 @@ describe('farm alerts on the phone (Batch 05)', () => {
 
   it('has English and Yorùbá text for every alert kind the monitors raise', async () => {
     const { FARM_ALERT_KINDS } = await import('../alerts');
-    const migrations = ['20261126000000_batch_05_farm_monitors.sql', '20261127000000_batch_05_weather_and_stock_monitors.sql']
+    const migrations = ['20261126000000_batch_05_farm_monitors.sql', '20261127000000_batch_05_weather_and_stock_monitors.sql', '20261129000600_operation_inputs_and_shortfall.sql']
       .map((f) => readFileSync(resolve(__dirname, '../../../../../supabase/migrations', f), 'utf8'))
       .join('\n');
     for (const k of FARM_ALERT_KINDS) expect(migrations).toContain(`'${k}'`);

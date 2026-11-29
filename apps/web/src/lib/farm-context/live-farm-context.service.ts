@@ -33,6 +33,7 @@ import {
   type LivestockDomainData,
   type LiveFarmContextSnapshot,
   type MachineryUsageLogInput,
+  type AppliedOperationInput,
   type PlannedOperationInput,
   type QueryErrorKind,
   type SoilChemistryDomainData,
@@ -722,6 +723,29 @@ async function loadCropIdentityDomain(
       }
     }
 
+    // Audit PR-6b (decision D5): what the farmer recorded as used on each operation. A failed read leaves
+    // every operation without appliedInputs and is reported, so the model is told use is unknown.
+    let appliedInputsQueryStatus: CropIdentityDomainData["appliedInputsQueryStatus"] = "skipped";
+    if (recentOperations.length > 0) {
+      const applied = await loadAppliedOperationInputs(client, farmId, recentOperations.map((o) => o.operationId));
+      appliedInputsQueryStatus = applied.ok ? "ok" : "error";
+      if (applied.ok) {
+        recentOperations = recentOperations.map((o) => {
+          const items = applied.byOperation.get(o.operationId);
+          return items && items.length > 0 ? { ...o, appliedInputs: items } : o;
+        });
+        sourceRefs.push(...applied.sourceRefs);
+      } else {
+        operationsValidationIssues.push({
+          domain,
+          field: "recentOperations.appliedInputs",
+          code: "domain_query_error",
+          message: "Failed to retrieve inputs recorded as used on operations.",
+          source: "farm_inventory_transactions",
+        });
+      }
+    }
+
     const fallbackPlotCrops = plots
       .filter((p) => p.current_crop)
       .map((p) => ({
@@ -756,14 +780,14 @@ async function loadCropIdentityDomain(
     return {
       domain,
       status:
-        plotsError || operationsQueryStatus === "error"
+        plotsError || operationsQueryStatus === "error" || appliedInputsQueryStatus === "error"
           ? "partial"
           : cycles.length > 0
             ? "ok"
             : fallbackPlotCrops.length > 0
               ? "partial"
               : "empty",
-      data: { activeCycles: cycles, fallbackPlotCrops, recentOperations, operationsQueryStatus },
+      data: { activeCycles: cycles, fallbackPlotCrops, recentOperations, operationsQueryStatus, appliedInputsQueryStatus },
       sourceRefs: normalizeAuditContextReferences(sourceRefs),
       conflicts: [],
       missingFields: cycles.length === 0 && fallbackPlotCrops.length === 0 ? ["activeCycles"] : [],
@@ -1535,6 +1559,67 @@ async function loadEquipmentTelemetryDomain(
     };
   } catch {
     return makeErrorSection(domain, "Unexpected error retrieving equipment and IoT telemetry domain.");
+  }
+}
+
+/**
+ * Audit PR-6b: stock consumptions linked to the given operations, summed per operation and stock item,
+ * with the item's name and unit. Scoped to this farm; RLS (can_view_farm) applies to both reads.
+ */
+export async function loadAppliedOperationInputs(
+  client: VerifiedFarmCallerContext["client"],
+  farmId: string,
+  operationIds: string[],
+): Promise<
+  | { ok: true; byOperation: Map<string, AppliedOperationInput[]>; sourceRefs: AuditContextReference[] }
+  | { ok: false }
+> {
+  const byOperation = new Map<string, AppliedOperationInput[]>();
+  if (operationIds.length === 0) return { ok: true, byOperation, sourceRefs: [] };
+  try {
+    const { data: txs, error } = await client
+      .from("farm_inventory_transactions")
+      .select("id, operation_id, inventory_id, quantity, created_at")
+      .eq("farm_id", farmId)
+      .eq("transaction_type", "consumption")
+      .in("operation_id", operationIds)
+      .order("created_at", { ascending: false })
+      .limit(MAX_DOMAIN_ROWS);
+    if (error) return { ok: false };
+    const rows = (txs ?? []).filter((t) => t.operation_id && Number.isFinite(Number(t.quantity)) && Number(t.quantity) > 0);
+    const itemIds = [...new Set(rows.map((t) => t.inventory_id))];
+    const items = new Map<string, { name: string; unit: string | null }>();
+    if (itemIds.length > 0) {
+      const { data: inv, error: invError } = await client
+        .from("farm_inventory")
+        .select("id, item_name, unit")
+        .eq("farm_id", farmId)
+        .in("id", itemIds);
+      if (invError) return { ok: false };
+      for (const i of inv ?? []) items.set(i.id, { name: String(i.item_name).trim().slice(0, 120), unit: i.unit ? String(i.unit).slice(0, 20) : null });
+    }
+    const sums = new Map<string, Map<string, number>>();
+    for (const t of rows) {
+      const op = t.operation_id as string;
+      const m = sums.get(op) ?? new Map<string, number>();
+      m.set(t.inventory_id, (m.get(t.inventory_id) ?? 0) + Number(t.quantity));
+      sums.set(op, m);
+    }
+    for (const [op, m] of sums) {
+      byOperation.set(
+        op,
+        [...m].slice(0, 20).map(([inventoryId, quantity]) => ({
+          inventoryId,
+          name: items.get(inventoryId)?.name || "Unnamed stock item",
+          quantity: Math.round(quantity * 1000) / 1000,
+          unit: items.get(inventoryId)?.unit ?? null,
+        })),
+      );
+    }
+    const sourceRefs: AuditContextReference[] = rows.map((t) => ({ source: "farm_inventory_transactions", record_id: t.id, observed_at: t.created_at }));
+    return { ok: true, byOperation, sourceRefs };
+  } catch {
+    return { ok: false };
   }
 }
 

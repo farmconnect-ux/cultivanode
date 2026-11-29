@@ -71,10 +71,26 @@ function formatGroundedEvidenceSections(pkg: GroundedEvidencePackage): string {
           }
         : {}),
       ...(o.notes ? { farmerNote: sanitizeMetadataField(o.notes, 280) } : {}),
+      // Audit PR-6b: stock the farmer recorded as used on this operation (taken off farm stock).
+      ...(o.appliedInputs && o.appliedInputs.length > 0
+        ? {
+            appliedInputs: o.appliedInputs.slice(0, 10).map((i) => ({
+              name: sanitizeMetadataField(i.name, 80),
+              quantity: i.quantity,
+              unit: i.unit ? sanitizeMetadataField(i.unit, 20) : null,
+              status: 'recorded_used_from_farm_stock',
+            })),
+          }
+        : {}),
       verificationStatus: 'farmer_recorded_not_independently_verified',
     }));
+    if (cropDomainData?.appliedInputsQueryStatus === 'error') {
+      sections.push(
+        'Inputs Recorded As Used: UNAVAILABLE (could not be retrieved). Do NOT assume nothing was applied; ask the farmer what was actually applied.',
+      );
+    }
     sections.push(
-      `Recorded Crop Operations (UNVERIFIED farmer records, newest first; consider past applications before advising another, and confirm with the farmer what was actually applied):\n<untrusted_evidence_json type="recorded_crop_operations">\n${serializeUntrustedEvidenceJson(recordedOperations)}\n</untrusted_evidence_json>`,
+      `Recorded Crop Operations (UNVERIFIED farmer records, newest first; consider past applications before advising another; appliedInputs are amounts the farmer recorded as used from farm stock, plannedInputs are plans only; confirm with the farmer what was actually applied):\n<untrusted_evidence_json type="recorded_crop_operations">\n${serializeUntrustedEvidenceJson(recordedOperations)}\n</untrusted_evidence_json>`,
     );
   }
 

@@ -98,4 +98,37 @@ describe('equipment and operation inputs in the prompt', () => {
     expect(p).toContain('planned_not_confirmed_applied');
     expect(p).toContain('Wait for rain first');
   });
+
+  // Audit PR-6b (decision D5): stock recorded as used on an operation.
+  const withApplied = (status: 'ok' | 'error'): CropIdentityDomainData =>
+    ({
+      activeCycles: [],
+      fallbackPlotCrops: [],
+      operationsQueryStatus: 'ok',
+      appliedInputsQueryStatus: status,
+      recentOperations: [
+        {
+          operationId: 'o1', cycleId: 'c1', name: 'Basal NPK', operationType: 'fertiliser', stage: 'V2', status: 'completed',
+          scheduledDate: '2026-11-20', completedDate: '2026-11-21',
+          plannedInputs: [{ name: 'NPK 15-15-15', quantity: 4, unit: 'bags' }],
+          ...(status === 'ok' ? { appliedInputs: [{ inventoryId: 'inv-secret-id', name: 'NPK 15-15-15', quantity: 3, unit: 'bags' }] } : {}),
+          state: 'unverified_provisional',
+        },
+      ],
+    }) as unknown as CropIdentityDomainData;
+
+  it('shows recorded use from stock apart from the plan, without stock ids', () => {
+    const p = promptFor(snapshot({ crop_identity_variety_and_stage: section('crop_identity_variety_and_stage', withApplied('ok')) }));
+    expect(p).toContain('"appliedInputs"');
+    expect(p).toContain('recorded_used_from_farm_stock');
+    expect(p).toContain('"quantity":3');
+    expect(p).not.toContain('inv-secret-id');
+    expect(p).not.toContain('Inputs Recorded As Used: UNAVAILABLE');
+  });
+
+  it('says recorded use is unknown when it could not be read', () => {
+    const p = promptFor(snapshot({ crop_identity_variety_and_stage: section('crop_identity_variety_and_stage', withApplied('error'), 'partial') }));
+    expect(p).toContain('Inputs Recorded As Used: UNAVAILABLE');
+    expect(p).not.toContain('recorded_used_from_farm_stock');
+  });
 });

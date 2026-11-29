@@ -13,6 +13,7 @@ export const FARM_ALERT_KINDS = [
   'farm_weather_risk',
   'farm_stock_low',
   'farm_stock_expiring',
+  'farm_stock_shortfall',
 ] as const;
 export type FarmAlertKind = (typeof FARM_ALERT_KINDS)[number];
 export type EmailLanguage = 'en' | 'yo';
@@ -29,6 +30,7 @@ export const ALERT_TEXT: Record<EmailLanguage, Record<FarmAlertKind, string>> = 
     farm_weather_risk: 'Weather risk on {name}: {title} is planned for {date}, and the forecast shows {note}. Consider moving it to a drier, calmer day.',
     farm_stock_low: 'Low stock on {name}: {title} is down to {note}. Restock before your next job needs it.',
     farm_stock_expiring: '{title} on {name} expires on {date}. Use it before then or set it aside.',
+    farm_stock_shortfall: 'Not enough {title} on {name} for the jobs from {date}: needed / free is {note}. Buy more or change the plan before then.',
   },
   yo: {
     farm_operation_upcoming: 'Ó ń bọ̀ ní {name}: a ti ṣètò {title} fún {date}.',
@@ -38,6 +40,7 @@ export const ALERT_TEXT: Record<EmailLanguage, Record<FarmAlertKind, string>> = 
     farm_weather_risk: 'Ewu ojú ọjọ́ ní {name}: a ti ṣètò {title} fún {date}, àsọtẹ́lẹ̀ ojú ọjọ́ sì fi {note} hàn. Ronú láti sún un sí ọjọ́ tí ó gbẹ, tí afẹ́fẹ́ kò le.',
     farm_stock_low: 'Ohun èlò ti fẹ́ tán ní {name}: {title} kù sí {note}. Ra òmíràn kí iṣẹ́ rẹ tó ń bọ̀ tó nílò rẹ̀.',
     farm_stock_expiring: '{title} ní {name} yóò bàjẹ́ ní {date}. Lò ó ṣáájú ọjọ́ náà tàbí kí o yà á sọ́tọ̀.',
+    farm_stock_shortfall: '{title} kò tó ní {name} fún iṣẹ́ láti {date}: èyí tí a nílò / èyí tó wà ni {note}. Ra òmíràn tàbí yí ètò padà ṣáájú ọjọ́ náà.',
   },
 };
 

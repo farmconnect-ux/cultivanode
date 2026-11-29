@@ -7,6 +7,7 @@ import type { FormResult } from "@/components/live/action-form";
 import { redirect } from "next/navigation";
 import { OP_TYPES, addDays, missingOperations, suggestCropPlan } from "@/lib/crop-plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Json } from "@cultivanode/shared";
 import { actor, date, dbFail, fail, id, kobo, num, ok, oneOf, optText, refreshPages, text, today } from "@/lib/account/act";
 import { photoFiles } from "@/lib/listing-photos";
 import { ANALYSE_MESSAGE, analyseObservation, checkScoutPhotos, uploadScoutPhotos } from "@/lib/scouting-photos";
@@ -775,6 +776,67 @@ export async function recordStockMovement(_: FormResult, form: FormData): R {
   }
   refreshPages("/inventory");
   return ok("Stock movement recorded.");
+}
+
+const PLANNED_INPUTS_MAX = 20;
+
+/**
+ * Audit PR-6b: plan a stock item for a crop operation. The entry goes into `required_inputs` with its
+ * `inventory_id`, which lets the shortfall monitor compare the plan with free stock. Planning the same item
+ * again replaces its amount; an amount of 0 removes it.
+ */
+export async function planOperationInput(_: FormResult, form: FormData): R {
+  const { supabase } = await actor(form);
+  const opId = id(form, "operation_id");
+  const itemId = id(form, "inventory_id");
+  const qty = num(form, "quantity");
+  if (!opId || !itemId || qty === null || qty < 0 || qty > 1_000_000) return fail("Choose the stock item and how much the job needs.");
+  const { data: op } = await supabase
+    .from("crop_cycle_operations")
+    .select("id, crop_cycle_id, status, required_inputs")
+    .eq("id", opId)
+    .maybeSingle();
+  if (!op) return fail("Operation not found.");
+  if (op.status === "completed" || op.status === "skipped" || op.status === "cancelled") return fail("This operation is closed. Plan inputs on an open one.");
+  const [{ data: cycle }, { data: item }] = await Promise.all([
+    supabase.from("crop_cycles").select("farm_id").eq("id", op.crop_cycle_id).maybeSingle(),
+    supabase.from("farm_inventory").select("farm_id, item_name, unit").eq("id", itemId).maybeSingle(),
+  ]);
+  if (!cycle || !item || item.farm_id !== cycle.farm_id) return fail("Choose a stock item from this farm.");
+  const current: Json[] = Array.isArray(op.required_inputs) ? op.required_inputs : [];
+  const kept = current.filter((e) => !(e && typeof e === "object" && (e as Record<string, unknown>).inventory_id === itemId));
+  const next: Json[] = qty > 0 ? [...kept, { name: item.item_name, quantity: qty, unit: item.unit, inventory_id: itemId }] : kept;
+  if (next.length > PLANNED_INPUTS_MAX) return fail(`An operation can plan up to ${PLANNED_INPUTS_MAX} inputs.`);
+  const { error } = await supabase.from("crop_cycle_operations").update({ required_inputs: next }).eq("id", opId);
+  if (error) return dbFail(error, "plan_operation_input");
+  refreshPages("/crops", `/crops/${op.crop_cycle_id}`);
+  return ok(qty > 0 ? "Input planned for this operation." : "Input removed from the plan.");
+}
+
+/**
+ * Audit PR-6b (decision D5): record what was actually used on an operation. It is a stock consumption
+ * linked to the operation, written by `record_operation_input`, so stock goes down in the same step.
+ */
+export async function recordOperationInput(_: FormResult, form: FormData): R {
+  const { supabase } = await actor(form);
+  const opId = id(form, "operation_id");
+  const itemId = id(form, "inventory_id");
+  const qty = num(form, "quantity");
+  if (!opId || !itemId || !qty || qty <= 0 || qty > 1_000_000) return fail("Choose the stock item and how much was used.");
+  const { error } = await supabase.rpc("record_operation_input", {
+    p_operation_id: opId,
+    p_inventory_id: itemId,
+    p_quantity: qty,
+    p_notes: optText(form, "notes") ?? undefined,
+  });
+  if (error) {
+    if (error.code === "23514") return fail("Not enough free stock for that amount. Check the stock count first.");
+    if (error.code === "22023") return fail("This operation was skipped or cancelled.");
+    if (error.code === "P0002") return fail("Choose a stock item from this farm.");
+    return dbFail(error, "record_operation_input");
+  }
+  refreshPages("/crops", "/inventory");
+  return ok("Input use recorded and stock updated.");
 }
 
 // ── Budgets & books ─────────────────────────────────────────────────────────────────────────
