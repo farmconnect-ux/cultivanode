@@ -107,6 +107,12 @@ function buildMockUserClient(tableResponses: Record<string, { data: unknown; err
       getUser: vi.fn(async () => ({ data: { user: { id: USER_ID } }, error: null })),
     },
     from: vi.fn((table: string) => makeBuilder(table)),
+    // PR-2: weather comes through the farm_weather_for_context RPC; the weather_cache fixture stands in for its rows.
+    rpc: vi.fn(async (fn: string, args?: Record<string, unknown>) => {
+      queries.push({ table: `rpc:${fn}`, eqs: Object.entries(args ?? {}), ins: [], orders: [] });
+      if (fn === "farm_weather_for_context") return tableResponses.weather_cache ?? { data: [], error: null };
+      return { data: null, error: null };
+    }),
   };
 }
 
