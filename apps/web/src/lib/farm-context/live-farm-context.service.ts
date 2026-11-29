@@ -826,11 +826,9 @@ async function loadWeatherDomain(
   }
 
   try {
-    const { data, error } = await client
-      .from("weather_cache")
-      .select("provider, payload, fetched_at")
-      .order("fetched_at", { ascending: false })
-      .limit(10);
+    // weather_cache is service-role only; the definer RPC checks sign-in, active account and farm
+    // visibility, then returns the latest cached rows for matching below (PR-2, audit 26 Nov).
+    const { data, error } = await client.rpc("farm_weather_for_context", { p_farm_id: farm.id });
 
     if (error) {
       const kind = classifyQueryError(error);
@@ -838,9 +836,9 @@ async function loadWeatherDomain(
         return {
           domain,
           status: "unavailable",
-          data: emptyWeatherData("missing", "Weather cache is not directly readable under caller RLS."),
+          data: emptyWeatherData("missing", "Farm weather is not available to this caller."),
           errorKind: kind,
-          errorMessage: "Weather cache is unavailable under caller RLS.",
+          errorMessage: "Farm weather was refused for this caller (not signed in, inactive or no farm access).",
           sourceRefs: [],
           conflicts: [],
           missingFields: ["weather_cache"],

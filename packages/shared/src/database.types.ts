@@ -8956,6 +8956,14 @@ export type Database = {
         Args: { p_booking: string; p_reason: string }
         Returns: undefined
       }
+      farm_weather_for_context: {
+        Args: { p_farm_id: string }
+        Returns: {
+          fetched_at: string
+          payload: Json
+          provider: string
+        }[]
+      }
       reopen_booking_dispute: {
         Args: { p_booking: string; p_reason: string }
         Returns: undefined

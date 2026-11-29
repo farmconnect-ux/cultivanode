@@ -117,6 +117,12 @@ function buildMockUserClient(tableResponses: Record<string, { data: unknown; err
       getUser: vi.fn(async () => ({ data: { user: { id: USER_ID } }, error: null })),
     },
     from: vi.fn((table: string) => makeBuilder(table)),
+    // PR-2: weather comes through the farm_weather_for_context RPC; the weather_cache fixture stands in for its rows.
+    rpc: vi.fn(async (fn: string, args?: Record<string, unknown>) => {
+      queries.push({ table: `rpc:${fn}`, eqs: Object.entries(args ?? {}), ins: [], orders: [] });
+      if (fn === "farm_weather_for_context") return tableResponses.weather_cache ?? { data: [], error: null };
+      return { data: null, error: null };
+    }),
   };
 }
 
@@ -590,6 +596,10 @@ describe("Batch 03.1D — LiveFarmContextService Remediation Regressions (Findin
     });
     const snapRls = await getLiveFarmContextSnapshot(makeCaller(rlsClient), { now: new Date("2026-11-21T04:00:00Z") });
     expect(snapRls.domains.weather_and_environment.status).toBe("unavailable");
+
+    // PR-2: weather is read through the farm-scoped definer RPC, never the service-role table.
+    expect(matchedClient.rpc).toHaveBeenCalledWith("farm_weather_for_context", { p_farm_id: FARM_ID });
+    expect(matchedClient.from).not.toHaveBeenCalledWith("weather_cache");
   });
 
   it("Batch 03.1E: retrieves only crop-cycle lifecycle states permitted by the database constraint", async () => {
