@@ -9122,6 +9122,39 @@ export type Database = {
         }
         Returns: undefined
       }
+      approve_fie_action: {
+        Args: { p_idempotency_key: string; p_proposal_id: string }
+        Returns: Json
+      }
+      propose_fie_action: {
+        Args: {
+          p_action_type: string
+          p_estimated_cost_kobo?: number
+          p_event_id?: string
+          p_farm_id: string
+          p_payload: Json
+          p_recommendation_id?: string
+        }
+        Returns: Json
+      }
+      reject_fie_action: {
+        Args: { p_proposal_id: string; p_reason?: string }
+        Returns: Json
+      }
+      set_fie_autonomy_policy: {
+        Args: {
+          p_action_type: string
+          p_farm_id: string
+          p_frequency_cap?: number
+          p_max_level: number
+          p_spend_cap_kobo?: number
+        }
+        Returns: Json
+      }
+      undo_fie_action: {
+        Args: { p_proposal_id: string }
+        Returns: Json
+      }
       set_alert_quiet_hours: {
         Args: { p_end?: number; p_on: boolean; p_start?: number }
         Returns: undefined
