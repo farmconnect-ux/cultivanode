@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { approveAction, rejectAction } from "@/actions/fie-actions";
 import { decideRecommendation, respondToIntelligenceEvent } from "@/actions/intelligence";
 import { PageHeader } from "@/components/ds/page-header";
 import { ActionButton, ActionDialog } from "@/components/live/action-form";
@@ -11,6 +12,7 @@ import { hasLocale } from "@/i18n/config";
 import { loadFarmScope } from "@/lib/account/scope";
 import { requireAccount } from "@/lib/account/session";
 import { ago, label } from "@/lib/format";
+import { proposalTitle, type ProposalRow } from "@/lib/fie-actions";
 import { KIND_LABEL, KIND_TONE, SEVERITY_TONE, evidenceFacts, monitorLabel, toRecommendationView, type RecommendationRow } from "@/lib/intelligence";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,14 +28,19 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
   // fie_* tables are not in the generated types yet.
   const db = (await createClient()) as unknown as SupabaseClient;
   const ids = scope.farmIds.length ? scope.farmIds : ["00000000-0000-0000-0000-000000000000"];
-  const [{ data: recRows }, { data: eventRows }] = await Promise.all([
+  const [{ data: recRows }, { data: eventRows }, { data: proposalRows }] = await Promise.all([
     db.from("fie_recommendations")
       .select("id, kind, title, summary, status, sufficiency, evidence_refs, created_at, expires_at")
       .in("farm_id", ids).order("created_at", { ascending: false }).limit(50),
     db.from("fie_intelligence_events")
       .select("id, monitor_key, severity, status, evidence, detected_at, farmer_response")
       .in("farm_id", ids).eq("status", "open").order("detected_at", { ascending: false }).limit(50),
+    db.from("fie_action_proposals")
+      .select("id, farm_id, recommendation_id, action_type, payload, status, created_at, expires_at, decision_reason")
+      .in("farm_id", ids).eq("status", "proposed").gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false }).limit(20),
   ]);
+  const pending = (proposalRows ?? []) as ProposalRow[];
   const now = new Date();
   const recs = ((recRows ?? []) as RecommendationRow[]).map((r) => toRecommendationView(r, now)).filter((r) => r !== null);
   const open = recs.filter((r) => r.canDecide);
@@ -57,6 +64,29 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
       <Split
         wide={
           <>
+            {pending.length > 0 && (
+              <Section title="Actions waiting for approval" icon="pending_actions"
+                action={<Link href={`/${lang}/account/intelligence/autonomy`} className="text-label-md underline">Autonomy settings</Link>}>
+                <ul className="flex flex-col divide-y divide-outline-variant/30 text-body-sm">
+                  {pending.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="min-w-0">
+                        {p.recommendation_id ? (
+                          <Link href={`/${lang}/account/intelligence/${p.recommendation_id}`} className="text-on-surface hover:underline">{proposalTitle(p)}</Link>
+                        ) : (
+                          <span className="text-on-surface">{proposalTitle(p)}</span>
+                        )}
+                        <span className="text-on-surface-variant">{p.payload?.due_date ? ` · due ${p.payload.due_date}` : ""}</span>
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <ActionButton action={approveAction} hidden={{ lang, id: p.id, recommendation_id: p.recommendation_id ?? "" }} label="Approve" icon="check" tone="secondary" />
+                        <ActionButton action={rejectAction} hidden={{ lang, id: p.id, recommendation_id: p.recommendation_id ?? "" }} label="Reject" icon="close" />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
             <Section title="Advice to decide" icon="task_alt">
               <ul className="flex flex-col divide-y divide-outline-variant/30">
                 {open.map((r) => (

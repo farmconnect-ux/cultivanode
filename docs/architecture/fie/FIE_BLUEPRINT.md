@@ -91,7 +91,7 @@ Marketplace payment settlement, booking dispute rules, institutional lending wor
 | 4 | Agricultural Knowledge Engine | **Container and workbench LIVE, content empty** | 0 `agronomic_standard_documents` in Production. Four-eyes workbench live (PR #27). Batch 04.1–04.5 not started (04.1 blocked on licensing). |
 | 5 | Reasoning and Decision Engine | **Partly LIVE, fail-closed** | Fertiliser numbers are impossible by construction (PR #26: all protocols provisional, no trusted lab-report path). Rule engine emits no numbers. Recommendation record (BP-2) added in PR-8: answers stored with audit provenance, decisions and outcomes. **Missing:** general sufficiency checker, engine registry, `fie_calculation_runs`. |
 | 6 | Proactive Intelligence Engine | **LIVE, rules-first** | 6 monitors (upcoming, overdue, soil test stale, weather window conflict, low stock, expiring stock) run daily at 05:00 UTC with DB-enforced dedup/cooldown and consent gating; alerts in web inbox, mobile and email (PRs #32–#35). 0 events in Production so far. **Missing:** shortfall-before-operation, reasoning hand-off, quiet hours. |
-| 7 | Action and Execution Engine | **NOT STARTED** | AI is advisory only. |
+| 7 | Action and Execution Engine | **PARTIAL** (PR-11) | Proposals, Level 1 to 4 autonomy policies (default Level 2), approvals, caps, idempotent executions and undo are live. Only non-chemical farm tasks are executable; other actions are catalogued as not available. |
 | X | Governance, audit, evaluation, offline | **Governance LIVE; evaluation and offline unification not started** | Audit outcome labels fixed (PR #37: `completed` / `fallback` / `blocked` / `failed`, Gemini first via `AI_PROVIDER_ORDER`). Production still shows 0 `completed` rows because no AI call has happened since the fix. Feedback wired end to end (0 rows). Prompt versions not registered (`promptVersionId` null). No golden eval. Mobile outbox not unified with the shared sync engine. |
 
 ### v1.1 change log (23 → 29 Nov 2026)
@@ -490,7 +490,7 @@ Known follow-ups from PR #23 review (not fixed): memory "delete" is soft and kee
 
 **Data ownership.** Proposed `fie_autonomy_policies`, `fie_action_proposals`, `fie_action_executions`.
 
-**Current implementation.** **NOT STARTED.** AI is advisory only. `AIMarketplaceService.proposeDraftListing` exists but is unused. Payment boundary: during the pilot no money moves through the platform for hire (both sides mark paid), so procurement and hire actions must respect that boundary until escrow is in place.
+**Current implementation.** **PARTIAL (PR-11, migration `20261130000400`).** `fie_action_types`, `fie_autonomy_policies` (+ append-only changes), `fie_action_proposals` and append-only `fie_action_executions`; RPCs `propose_fie_action`, `approve_fie_action`, `reject_fie_action`, `undo_fie_action`, `set_fie_autonomy_policy`, callable only by a signed-in person (no service-role or model path). Only `create_farm_task` (non-chemical) executes. `AIMarketplaceService.proposeDraftListing` exists but is unused. Payment boundary: during the pilot no money moves through the platform for hire (both sides mark paid), so procurement and hire actions must respect that boundary until escrow is in place.
 
 **Acceptance criteria.**
 - **ACT-AC-01** No action executes without either a Level 3 approval record or a matching Level 4 policy entry (pgTAP on the proposal state machine).

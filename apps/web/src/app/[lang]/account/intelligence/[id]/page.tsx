@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { approveAction, proposeFarmTask, rejectAction, undoAction } from "@/actions/fie-actions";
 import { decideRecommendation, recordRecommendationOutcome } from "@/actions/intelligence";
 import { PageHeader } from "@/components/ds/page-header";
 import { ActionButton, ActionDialog } from "@/components/live/action-form";
@@ -10,12 +11,13 @@ import { hasLocale } from "@/i18n/config";
 import { UUID } from "@/lib/account/act";
 import { requireAccount } from "@/lib/account/session";
 import { ago, label } from "@/lib/format";
+import { PROPOSAL_STATUS_TONE, proposalTitle, type ProposalRow } from "@/lib/fie-actions";
 import { KIND_LABEL, KIND_TONE, toRecommendationView, type RecommendationRow } from "@/lib/intelligence";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Advice detail" };
 
-type Full = RecommendationRow & { source: string; provider: string | null; model_id: string | null; prompt_version: string | null; execution_outcome: string | null; decided_at: string | null };
+type Full = RecommendationRow & { farm_id: string; source: string; provider: string | null; model_id: string | null; prompt_version: string | null; execution_outcome: string | null; decided_at: string | null };
 type DecisionRow = { id: string; decision: string; reason: string | null; via: string; decided_at: string };
 type OutcomeRow = { id: string; observed_outcome: string; rating: string | null; recorded_at: string };
 
@@ -24,17 +26,25 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
   if (!hasLocale(lang) || !UUID.test(id)) notFound();
   await requireAccount(lang);
   const db = (await createClient()) as unknown as SupabaseClient;
-  const [{ data: row }, { data: decisions }, { data: outcomes }] = await Promise.all([
+  const [{ data: row }, { data: decisions }, { data: outcomes }, { data: proposalRows }] = await Promise.all([
     db.from("fie_recommendations")
-      .select("id, kind, title, summary, status, sufficiency, evidence_refs, created_at, expires_at, source, provider, model_id, prompt_version, execution_outcome, decided_at")
+      .select("id, farm_id, kind, title, summary, status, sufficiency, evidence_refs, created_at, expires_at, source, provider, model_id, prompt_version, execution_outcome, decided_at")
       .eq("id", id).maybeSingle(),
     db.from("fie_recommendation_decisions").select("id, decision, reason, via, decided_at").eq("recommendation_id", id).order("decided_at", { ascending: false }),
     db.from("fie_recommendation_outcomes").select("id, observed_outcome, rating, recorded_at").eq("recommendation_id", id).order("recorded_at", { ascending: false }),
+    db.from("fie_action_proposals")
+      .select("id, farm_id, recommendation_id, action_type, payload, status, created_at, expires_at, decision_reason")
+      .eq("recommendation_id", id).order("created_at", { ascending: false }),
   ]);
+  const proposals = (proposalRows ?? []) as ProposalRow[];
   const full = row as Full | null;
   const r = full ? toRecommendationView(full) : null;
   if (!full || !r) notFound();
   const canRecordOutcome = r.status === "accepted" || r.status === "modified";
+  const canAct = r.kind === "recommendation" && (r.status === "accepted" || r.status === "modified");
+  const week = new Date();
+  week.setDate(week.getDate() + 7);
+  const inAWeek = week.toISOString().slice(0, 10);
 
   return (
     <Stack>
@@ -83,6 +93,54 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
                 ))}
                 {!r.evidence.length && <li className="py-4 text-on-surface-variant">No farm records were used. Treat this as general guidance.</li>}
               </ul>
+            </Section>
+            <Section
+              title="Actions"
+              icon="task_alt"
+              description="Turn accepted advice into a farm task. Nothing is created until someone with the right permission approves it, unless your farm's autonomy setting allows it."
+              action={canAct ? (
+                <ActionDialog title="Create a farm task from this advice" trigger="Create task" icon="add_task" tone="secondary" action={proposeFarmTask}
+                  hidden={{ lang, farm_id: full.farm_id, recommendation_id: r.id }} submit="Propose"
+                  fields={[
+                    { name: "title", label: "Task", required: true, wide: true, defaultValue: r.title.slice(0, 160) },
+                    { name: "due_date", label: "Due by", type: "date", required: true, defaultValue: inAWeek },
+                    { name: "priority", label: "Priority", type: "select", defaultValue: "medium", options: [
+                      { value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }, { value: "urgent", label: "Urgent" },
+                    ] },
+                    { name: "description", label: "Notes", type: "textarea", wide: true },
+                  ]} />
+              ) : undefined}
+            >
+              <ul className="flex flex-col divide-y divide-outline-variant/30 text-body-sm">
+                {proposals.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="min-w-0">
+                      <span className="text-on-surface">{proposalTitle(p)}</span>
+                      <span className="text-on-surface-variant">{p.payload?.due_date ? ` · due ${p.payload.due_date}` : ""} · {ago(p.created_at)}</span>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Pill tone={PROPOSAL_STATUS_TONE[p.status] ?? "neutral"}>{label(p.status === "executed" ? "done" : p.status)}</Pill>
+                      {p.status === "proposed" && (
+                        <>
+                          <ActionButton action={approveAction} hidden={{ lang, id: p.id, recommendation_id: r.id }} label="Approve" icon="check" tone="secondary" />
+                          <ActionButton action={rejectAction} hidden={{ lang, id: p.id, recommendation_id: r.id }} label="Reject" icon="close" />
+                        </>
+                      )}
+                      {p.status === "executed" && (
+                        <ActionButton action={undoAction} hidden={{ lang, id: p.id, recommendation_id: r.id }} label="Undo" icon="replay" confirm="Cancel the task this created?" />
+                      )}
+                    </span>
+                  </li>
+                ))}
+                {!proposals.length && (
+                  <li className="py-3 text-on-surface-variant">
+                    {canAct ? "No actions yet." : "Accept the advice first to turn it into a task."}
+                  </li>
+                )}
+              </ul>
+              <p className="pt-2 text-label-sm text-on-surface-variant">
+                <Link href={`/${lang}/account/intelligence/autonomy`} className="underline">Autonomy settings</Link> decide who approves what on your farm.
+              </p>
             </Section>
             <Section title="What was missing" icon="help">
               <ul className="list-disc pl-5 text-body-sm text-on-surface-variant">
