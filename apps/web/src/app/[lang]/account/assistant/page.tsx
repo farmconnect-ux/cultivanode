@@ -26,7 +26,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ lang
   // assistant asks the user to add a farm first (FARM_CONTEXT_REQUIRED_FOR_AUDIT on the API).
   const farms = (farmsData ?? []).map((f) => ({ id: f.id, name: f.name, state: f.state, zone: f.zone as string | null }));
   const farmIds = farms.map((f) => f.id);
-  const [{ data: plotsData }, { data: cyclesData }, { data: consent }] = await Promise.all([
+  const [{ data: plotsData }, { data: cyclesData }, { data: plannedData }, { data: consent }] = await Promise.all([
     farmIds.length
       ? supabase.from("plots").select("id, farm_id, name, area_ha").in("farm_id", farmIds)
       : Promise.resolve({ data: [] as Array<{ id: string; farm_id: string; name: string; area_ha: number | null }> }),
@@ -42,6 +42,16 @@ export default async function AssistantPage({ params }: { params: Promise<{ lang
       : Promise.resolve({
           data: [] as Array<{ id: string; farm_id: string; plot_id: string | null; crop_id: string; current_stage: string; status: string }>,
         }),
+    // Crops saved for a later planting date. A daily task moves each one to `planting` on its
+    // planting day; until then the farmer is told why it is not in the list yet.
+    farmIds.length
+      ? supabase
+          .from("crop_cycles")
+          .select("id, farm_id, crop_id, planting_date")
+          .in("farm_id", farmIds)
+          .eq("status", "planning")
+          .order("planting_date", { ascending: true })
+      : Promise.resolve({ data: [] as Array<{ id: string; farm_id: string; crop_id: string; planting_date: string }> }),
     // The assistant API refuses requests without current `ai_intelligence` consent, so ask first.
     supabase
       .from("current_consents")
@@ -69,6 +79,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ lang
           farms={farms}
           plots={plotsData ?? []}
           cycles={cycles}
+          plannedCycles={plannedData ?? []}
           aiConsentGranted={consent?.granted === true}
           lang={lang}
         />

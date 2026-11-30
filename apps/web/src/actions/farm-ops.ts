@@ -82,7 +82,8 @@ export async function createCropCycle(_: FormResult, form: FormData): R {
     crop_id: crop,
     variety_id: optText(form, "variety_id", 60),
     season: text(form, "season", 60) || `${new Date().getFullYear()} season`,
-    status: oneOf(form, "status", CYCLE_STATUS, "planning")!,
+    // Same rule as the crop planner: a planting date of today or earlier means the crop is going in now.
+    status: oneOf(form, "status", CYCLE_STATUS, planting > today() ? "planning" : "planting")!,
     current_stage: optText(form, "current_stage", 60) ?? undefined,
     target_area_ha: area,
     planting_date: planting,
