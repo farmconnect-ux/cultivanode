@@ -18,7 +18,8 @@ embeddings) is reproduction for a commercial purpose, so it needs EWS-KT's writt
 `05_LICENSING_CONTROLS.md`, all-rights-reserved sources stay `metadata_only` until permission is granted. Linking is
 allowed (the terms permit hyperlinks to the homepage; deep links are ordinary references).
 
-**Status of every entry below:** `licence_status = all_rights_reserved_permission_required`; content not downloaded.
+**Status of every entry below:** `licence_status = all_rights_reserved_permission_requested` (requested 2026-11-30); content not downloaded.
+**Permission requested 2026-11-30** by email from the product owner (Excel Palace Global Concept); awaiting written reply. Do not download or ingest until it arrives.
 Route to permission: EWS-KT partnership form https://growhow.ews-kt.com/partner-with-us (Excel Palace Global Concept as
 the requesting entity, D-P3). The site has a Nigeria language/country edition; ask that the grant covers it.
 
