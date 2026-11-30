@@ -9781,6 +9781,34 @@ export type Database = {
         }
         Returns: Json
       }
+      record_fie_recommendation: {
+        Args: {
+          p_context_snapshot_hash?: string
+          p_crop_cycle_id?: string
+          p_kind: string
+          p_summary: string
+          p_sufficiency?: Json
+          p_title: string
+          p_trace_id: string
+        }
+        Returns: string
+      }
+      record_fie_recommendation_outcome: {
+        Args: {
+          p_observed_outcome: string
+          p_rating?: string
+          p_recommendation_id: string
+        }
+        Returns: string
+      }
+      decide_fie_recommendation: {
+        Args: {
+          p_decision: string
+          p_reason?: string
+          p_recommendation_id: string
+        }
+        Returns: Json
+      }
       record_identity_verification: {
         Args: {
           p_failure?: string
