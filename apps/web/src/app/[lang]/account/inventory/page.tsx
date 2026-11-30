@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { buildRestockList } from "@cultivanode/shared";
 import { createInventoryItem, recordStockMovement } from "@/actions/farm-ops";
 import { PageHeader } from "@/components/ds/page-header";
 import { ActionDialog } from "@/components/live/action-form";
@@ -37,6 +39,8 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
     .map(([k, v]) => ({ label: label(k), value: v }))
     .sort((a, b) => b.value - a.value);
   const hidden = { lang };
+  // Draft only (Level 2): the farmer's own reorder levels, no product advice, nothing is ordered.
+  const restock = buildRestockList(list);
 
   return (
     <Stack>
@@ -99,6 +103,33 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
         <MetricCard label="Expiring in 30 days" value={expiring.length} icon="event_busy" foot={expiring.slice(0, 2).map((i) => i.item_name).join(", ") || "Nothing expiring"} />
         <MetricCard label="Movements" value={(moves ?? []).length} icon="swap_horiz" foot="Latest receipts and issues" />
       </KpiGrid>
+      {restock.length > 0 && (
+        <Section title="Restock list" icon="shopping_cart" action={<Pill tone="neutral">Draft only, nothing is ordered</Pill>}>
+          <p className="text-body-sm text-on-surface-variant">
+            Items at or below the reorder level you set, with how much brings each back to that level. Check prices with sellers before you buy.
+          </p>
+          <DataTable
+            rows={restock}
+            rowKey={(r) => r.id}
+            columns={[
+              { label: "Item", cell: (r) => <span className="font-medium">{r.itemName}</span> },
+              { label: "Farm", cell: (r) => farmName.get(r.farmId) },
+              { label: "On hand", numeric: true, cell: (r) => `${num(r.onHand, 1)} ${r.unit}` },
+              { label: "Reorder at", numeric: true, cell: (r) => `${num(r.reorderAt, 1)} ${r.unit}` },
+              { label: "Back to reorder level", numeric: true, cell: (r) => `${num(r.toReorderLevel, 1)} ${r.unit}` },
+              { label: "At your last cost", numeric: true, cell: (r) => (r.estimatedCostKobo != null ? naira(r.estimatedCostKobo) : "—") },
+              {
+                label: "Find sellers",
+                cell: (r) => (
+                  <Link className="text-primary underline" href={`/${lang}/marketplace?q=${encodeURIComponent(r.itemName)}`}>
+                    Search the marketplace
+                  </Link>
+                ),
+              },
+            ]}
+          />
+        </Section>
+      )}
       <Section title="Stock register" icon="inventory_2">
         <DataTable
           rows={list}
