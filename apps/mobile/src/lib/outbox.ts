@@ -16,7 +16,7 @@ const LEGACY_KEY = 'cn_offline_sync_queue_v1';
 const MAX_ATTEMPTS = 5;
 const RETRY_MS = 20_000;
 
-export type OutboxKind = 'inventory_add' | 'book_entry' | 'herd_add' | 'herd_feed' | 'herd_health' | 'herd_loss' | 'scout';
+export type OutboxKind = 'inventory_add' | 'book_entry' | 'herd_add' | 'herd_feed' | 'herd_health' | 'herd_loss' | 'scout' | 'rec_decision' | 'alert_answer';
 
 export type OutboxItem = {
   id: string;
@@ -28,7 +28,9 @@ export type OutboxItem = {
   lastError?: string;
 };
 
-type Outcome = 'ok' | 'offline' | 'rejected';
+// 'stale': the server checked again on sync and the farm's current state no longer allows it (OFF-AC-03).
+// It is dropped at once, never retried or forced through.
+type Outcome = 'ok' | 'offline' | 'rejected' | 'stale';
 type Handler = (item: OutboxItem) => Promise<Outcome>;
 
 export const newId = () => Crypto.randomUUID();
@@ -53,7 +55,27 @@ const simple = (table: string): Handler => async (item) => {
   return r === 'fresh' ? 'ok' : r;
 };
 
+/** A queued decision or answer: refused codes mean the item changed on the server, so it is stale. */
+const STALE_CODES = new Set(['22023', 'P0002', '42501', '23514']);
+const rpcOutcome = (error: { code?: string; message?: string } | null): Outcome => {
+  if (!error) return 'ok';
+  if (isNetwork(error)) return 'offline';
+  return STALE_CODES.has(error.code ?? '') ? 'stale' : 'rejected';
+};
+
 const handlers: Record<OutboxKind, Handler> = {
+  rec_decision: async (item) => {
+    // Lazy import: recommendations.ts imports this file to queue decisions.
+    const { sendDecision } = await import('./recommendations');
+    const p = item.payload as { recommendation_id: string; decision: 'accepted' | 'rejected' | 'modified'; reason?: string };
+    const { error } = await sendDecision(p.recommendation_id, p.decision, p.reason);
+    return rpcOutcome(error);
+  },
+  alert_answer: async (item) => {
+    const { sendAlertAnswer } = await import('./alerts');
+    const p = item.payload as { notification_id: string; event_id: string; response: 'useful' | 'not_useful' | 'done' };
+    return rpcOutcome(await sendAlertAnswer(p.notification_id, p.event_id, p.response));
+  },
   inventory_add: simple('farm_inventory'),
   book_entry: async (item) => {
     const r = await insertOnce('farm_financial_transactions', { id: item.id, recorded_by: item.userId, ...item.payload });
@@ -141,7 +163,7 @@ export async function submit(kind: OutboxKind, userId: string, payload: Record<s
     flush().catch(() => undefined); // signal is back: send anything older too
     return 'sent';
   }
-  if (outcome === 'rejected') return 'rejected';
+  if (outcome === 'rejected' || outcome === 'stale') return 'rejected';
   await write([...(await read()), item]);
   return 'queued';
 }
@@ -174,6 +196,7 @@ export function flush(): Promise<{ sent: number; left: number }> {
         outcome = isNetwork(e) ? 'offline' : 'rejected';
       }
       if (outcome === 'ok') sent++;
+      else if (outcome === 'stale') reportError('mobile_outbox_stale', new Error(item.kind), { kind: item.kind });
       else if (outcome === 'offline') {
         offline = true;
         left.push(item);

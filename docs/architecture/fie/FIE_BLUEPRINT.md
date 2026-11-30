@@ -520,6 +520,7 @@ Known follow-ups from PR #23 review (not fixed): memory "delete" is soft and kee
 | Shared sync engine | **BUILT, NOT WIRED** | `packages/shared/src/engines/offline-sync/*` not imported by apps |
 | `awaiting_sync` state in context and memory | **LIVE** (memory), designed for context | ADR-008 |
 | SQLite outbox, conflict resolution, offline intelligence cache | **PLANNED** (Batch 08) | Prioritised roadmap |
+| Offline intelligence feed and queued decisions (phone) | **LIVE** (PR-14) | `apps/mobile/src/lib/feed-cache.ts`: last recommendations and farm alerts per farm, shown with when they were saved (OFF-AC-02). Decisions and alert answers made offline wait in the outbox and are checked again by the server on sync; one no longer allowed is dropped, never forced (OFF-AC-03). |
 
 Acceptance: **OFF-AC-01** records captured offline are never used as `verified_current` until synced; **OFF-AC-02** the last intelligence feed and open recommendations are readable offline; **OFF-AC-03** approvals made offline are queued and re-validated against current state on sync before execution.
 

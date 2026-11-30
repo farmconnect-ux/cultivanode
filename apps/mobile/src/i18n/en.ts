@@ -297,6 +297,8 @@ const en = {
     thanks: 'Saved. Tell us later how it went on the website.',
     failed: 'Could not save that. Please try again.',
     evidence: 'Based on {n} farm records. {m} facts missing.',
+    queued: 'Saved on this phone. It will be sent when you are back online.',
+    savedCopy: 'No connection. Showing what was saved on this phone at {time}.',
     kinds: { information: 'Information', risk: 'Risk', recommendation: 'Recommendation' },
   },
   alerts: {

@@ -3,8 +3,8 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fill, useI18n } from '../i18n';
 import { greeting, shortDate, whenLabel, daysFromToday } from '../lib/dates';
-import { answerFarmAlert, loadFarmAlerts, type AlertResponse, type FarmAlert } from '../lib/alerts';
-import { decideRecommendation, loadOpenRecommendations, type Decision, type Recommendation } from '../lib/recommendations';
+import { answerFarmAlert, loadFarmAlertFeed, type AlertResponse, type FarmAlert } from '../lib/alerts';
+import { decideRecommendation, loadRecommendationFeed, type Decision, type Recommendation } from '../lib/recommendations';
 import { loadCrops, loadJobs, markJobDone, type Crop, type Job } from '../lib/farm';
 import { isFarmer, useSession } from '../lib/session';
 import { loadFarmWeather, type FarmWeather } from '../lib/weather';
@@ -50,6 +50,8 @@ export function HomeScreen({ toast, onGo }: Props) {
   const [busyAlert, setBusyAlert] = useState<string | null>(null);
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [busyRec, setBusyRec] = useState<string | null>(null);
+  // Set when the alerts or recommendations shown are the copy saved on this phone (no signal).
+  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!farm) {
@@ -63,13 +65,14 @@ export function HomeScreen({ toast, onGo }: Props) {
     const [cr, w, al, rc] = await Promise.all([
       loadCrops(farm.id).catch(() => [] as Crop[]),
       loadFarmWeather(farm.state),
-      loadFarmAlerts(farm.id).catch(() => [] as FarmAlert[]),
-      loadOpenRecommendations(farm.id).catch(() => [] as Recommendation[]),
+      loadFarmAlertFeed(farm.id).catch(() => ({ items: [] as FarmAlert[], savedAt: null })),
+      loadRecommendationFeed(farm.id).catch(() => ({ items: [] as Recommendation[], savedAt: null })),
     ]);
     setCrops(cr);
     setWeather(w);
-    setAlerts(al);
-    setRecs(rc);
+    setAlerts(al.items);
+    setRecs(rc.items);
+    setSavedAt(al.savedAt ?? rc.savedAt);
     setJobs(await loadJobs(farm.id, cr).catch(() => [] as Job[]));
   }, [farm, account?.profile.state]);
 
@@ -107,11 +110,11 @@ export function HomeScreen({ toast, onGo }: Props) {
 
   async function decide(rec: Recommendation, decision: Decision) {
     setBusyRec(rec.id);
-    const ok = await decideRecommendation(rec.id, decision);
+    const outcome = await decideRecommendation(rec.id, decision, undefined, account?.profile.id);
     setBusyRec(null);
-    if (ok) {
+    if (outcome !== 'failed') {
       setRecs((rs) => rs.filter((r) => r.id !== rec.id));
-      setMessage(t.recommendations.thanks);
+      setMessage(outcome === 'queued' ? t.recommendations.queued : t.recommendations.thanks);
     } else {
       setMessage(t.recommendations.failed);
     }
@@ -119,7 +122,7 @@ export function HomeScreen({ toast, onGo }: Props) {
 
   async function answer(alert: FarmAlert, response: AlertResponse) {
     setBusyAlert(alert.id);
-    const ok = await answerFarmAlert(alert, response);
+    const ok = await answerFarmAlert(alert, response, account?.profile.id);
     setBusyAlert(null);
     if (ok) {
       setAlerts((as) => as.filter((a) => a.id !== alert.id));
@@ -167,6 +170,12 @@ export function HomeScreen({ toast, onGo }: Props) {
       ) : null}
 
       {weather ? <WeatherCard w={weather} /> : null}
+
+      {farmer && farm && savedAt && (alerts.length > 0 || recs.length > 0) ? (
+        <Text muted accessibilityRole="text">
+          {t.recommendations.savedCopy.replace('{time}', new Date(savedAt).toLocaleString())}
+        </Text>
+      ) : null}
 
       {farmer && farm && alerts.length > 0 ? (
         <View style={styles.group}>
