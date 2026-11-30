@@ -55,6 +55,10 @@ select is((select count(*)::int from private.scheduled_task_registry where task_
   'farm_monitors task is registered and enabled');
 
 -- Run with the fixture date so the cases below are deterministic.
+-- PR-10 added quiet hours (default 21:00-06:00 Lagos). These tests check alert delivery, so they run
+-- with quiet hours off and pass at any time of day.
+insert into public.notification_preferences (profile_id, quiet_hours_on)
+select id, false from public.profiles on conflict (profile_id) do update set quiet_hours_on = false;
 select lives_ok($$ select private.run_farm_monitors(gen_random_uuid(), current_date) $$, 'monitors run for a fixed date');
 
 -- Positive, negative and boundary cases (PRO-AC-01).

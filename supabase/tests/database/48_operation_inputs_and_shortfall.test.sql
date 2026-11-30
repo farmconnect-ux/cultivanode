@@ -114,6 +114,10 @@ select throws_ok(
 reset role;
 
 -- 11-16: the shortfall monitor.
+-- PR-10 added quiet hours (default 21:00-06:00 Lagos). These tests check alert delivery, so they run
+-- with quiet hours off and pass at any time of day.
+insert into public.notification_preferences (profile_id, quiet_hours_on)
+select id, false from public.profiles on conflict (profile_id) do update set quiet_hours_on = false;
 select private.run_farm_monitors(gen_random_uuid(), current_date);
 
 select is(

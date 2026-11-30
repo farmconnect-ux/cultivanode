@@ -14,6 +14,11 @@ export const FARM_ALERT_KINDS = [
   'farm_stock_low',
   'farm_stock_expiring',
   'farm_stock_shortfall',
+  'farm_harvest_window',
+  'farm_budget_overrun',
+  'farm_maintenance_due',
+  'farm_labour_shortfall',
+  'farm_feed_running_out',
 ] as const;
 export type FarmAlertKind = (typeof FARM_ALERT_KINDS)[number];
 export type EmailLanguage = 'en' | 'yo';
@@ -31,6 +36,11 @@ export const ALERT_TEXT: Record<EmailLanguage, Record<FarmAlertKind, string>> = 
     farm_stock_low: 'Low stock on {name}: {title} is down to {note}. Restock before your next job needs it.',
     farm_stock_expiring: '{title} on {name} expires on {date}. Use it before then or set it aside.',
     farm_stock_shortfall: 'Not enough {title} on {name} for the jobs from {date}: needed / free is {note}. Buy more or change the plan before then.',
+    farm_harvest_window: 'Harvest window coming on {name}: {title} is expected to be ready around {date}. Plan labour, bags and transport now.',
+    farm_budget_overrun: 'Budget alert on {name}: {title} has used {note}. Check the spending before more costs come in.',
+    farm_maintenance_due: 'Maintenance due on {name}: {title} needs servicing ({note}). Book it before the next job.',
+    farm_labour_shortfall: 'Labour shortfall on {name}: {title} has more planned work than your active workers can cover ({note}). Assign or hire help before the jobs fall behind.',
+    farm_feed_running_out: 'Feed running low on {name}: {title} will last about {note} at the recent feeding rate. Restock before it runs out.',
   },
   yo: {
     farm_operation_upcoming: 'Ó ń bọ̀ ní {name}: a ti ṣètò {title} fún {date}.',
@@ -41,6 +51,11 @@ export const ALERT_TEXT: Record<EmailLanguage, Record<FarmAlertKind, string>> = 
     farm_stock_low: 'Ohun èlò ti fẹ́ tán ní {name}: {title} kù sí {note}. Ra òmíràn kí iṣẹ́ rẹ tó ń bọ̀ tó nílò rẹ̀.',
     farm_stock_expiring: '{title} ní {name} yóò bàjẹ́ ní {date}. Lò ó ṣáájú ọjọ́ náà tàbí kí o yà á sọ́tọ̀.',
     farm_stock_shortfall: '{title} kò tó ní {name} fún iṣẹ́ láti {date}: èyí tí a nílò / èyí tó wà ni {note}. Ra òmíràn tàbí yí ètò padà ṣáájú ọjọ́ náà.',
+    farm_harvest_window: 'Àkókò ìkórè ń bọ̀ ní {name}: {title} yóò ṣetán ní àyíká {date}. Ṣètò òṣìṣẹ́, àpò àti ọkọ̀ báyìí.',
+    farm_budget_overrun: 'Ìkìlọ̀ ìnáwó ní {name}: {title} ti ná {note}. Ṣàyẹ̀wò ìnáwó kí owó míràn tó wọlé.',
+    farm_maintenance_due: 'Àkókò àtúnṣe ní {name}: {title} nílò àtúnṣe ({note}). Ṣètò rẹ̀ ṣáájú iṣẹ́ tó kàn.',
+    farm_labour_shortfall: 'Òṣìṣẹ́ kò tó ní {name}: {title} ní iṣẹ́ tó pọ̀ ju ohun tí àwọn òṣìṣẹ́ rẹ lè ṣe lọ ({note}). Yan tàbí gba òṣìṣẹ́ kí iṣẹ́ má bàa pẹ́.',
+    farm_feed_running_out: 'Oúnjẹ ẹran ti fẹ́ tán ní {name}: {title} yóò tó fún nǹkan bí {note} bí ẹ ṣe ń bọ́ wọn báyìí. Ra òmíràn kí ó tó tán.',
   },
 };
 

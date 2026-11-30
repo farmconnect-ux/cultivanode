@@ -37,6 +37,22 @@ export async function setFarmAlertEmail(formData: FormData): Promise<void> {
   revalidatePath(`/${lang}/account/inbox`);
 }
 
+/** PR-10: quiet hours (Lagos time). Non-urgent farm alerts raised in this window wait until it ends. */
+export async function setAlertQuietHours(formData: FormData): Promise<void> {
+  const rawLang = String(formData.get("lang") ?? "").trim().toLowerCase();
+  const lang: Locale = hasLocale(rawLang) ? rawLang : defaultLocale;
+  const on = formData.get("quiet_on") === "on";
+  const start = Number(formData.get("quiet_start"));
+  const end = Number(formData.get("quiet_end"));
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > 23 || end < 0 || end > 23) return;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/${lang}/sign-in`);
+  const { error } = await supabase.rpc("set_alert_quiet_hours", { p_on: on, p_start: start, p_end: end });
+  if (error) throw new Error("Could not save your quiet hours.");
+  revalidatePath(`/${lang}/account/inbox`);
+}
+
 /** Batch 05: the farmer answers a farm alert (useful / not useful / done). Marks the notification read. */
 export async function respondToFarmAlert(formData: FormData): Promise<void> {
   const rawLang = String(formData.get("lang") ?? "").trim().toLowerCase();

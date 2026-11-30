@@ -59,6 +59,10 @@ select throws_ok($$ select public.record_weather_worker_forecast(51.5, -0.1, 'op
   'places outside the supported area are refused');
 reset role;
 
+-- PR-10 added quiet hours (default 21:00-06:00 Lagos). These tests check alert delivery, so they run
+-- with quiet hours off and pass at any time of day.
+insert into public.notification_preferences (profile_id, quiet_hours_on)
+select id, false from public.profiles on conflict (profile_id) do update set quiet_hours_on = false;
 select private.run_farm_monitors(gen_random_uuid(), current_date);
 
 -- Weather window (PRO-AC-01 cases, PRO-AC-04 wording).

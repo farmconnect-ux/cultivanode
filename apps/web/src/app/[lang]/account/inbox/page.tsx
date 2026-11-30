@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MarkAllRead } from "@/components/account/booking-forms";
-import { openMarketplaceOrderNotification, respondToFarmAlert, setFarmAlertEmail } from "@/actions/notifications";
+import { openMarketplaceOrderNotification, respondToFarmAlert, setAlertQuietHours, setFarmAlertEmail } from "@/actions/notifications";
 import { EmptyState } from "@/components/ds/empty-state";
 import { Icon, type IconName } from "@/components/ds/icon";
 import { MetricCard } from "@/components/live/metric-card";
@@ -76,8 +76,12 @@ export default async function InboxPage({
     .order("created_at", { ascending: false })
     .limit(100);
   const all = (data ?? []) as unknown as Note[];
-  const { data: prefs } = await supabase.from("notification_preferences").select("farm_alert_email").maybeSingle();
+  const { data: prefs } = await supabase.from("notification_preferences").select("farm_alert_email, quiet_hours_on, quiet_start, quiet_end").maybeSingle();
   const emailAlertsOn = prefs?.farm_alert_email ?? true;
+  const quietOn = prefs?.quiet_hours_on ?? true;
+  const quietStart = prefs?.quiet_start ?? 21;
+  const quietEnd = prefs?.quiet_end ?? 6;
+  const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
   const hasEmail = !!account.profile.email;
   const notes = currentCat === "all" ? all : all.filter((n) => categoryOf(n) === currentCat);
   const unread = all.filter((n) => !n.read_at).length;
@@ -106,6 +110,28 @@ export default async function InboxPage({
             ) : (
               <span className="text-label-sm text-on-surface-variant">{m.emailAlertsNoAddress}</span>
             )}
+            <form action={setAlertQuietHours} className="flex flex-wrap items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md py-2 font-label-md text-label-md text-on-surface shadow-sm">
+              <input type="hidden" name="lang" value={lang} />
+              <Icon name="schedule" className="text-base" />
+              <label className="flex items-center gap-1">
+                <input type="checkbox" name="quiet_on" defaultChecked={quietOn} />
+                {m.quietHours}
+              </label>
+              <label className="flex items-center gap-1">
+                {m.quietFrom}
+                <select name="quiet_start" defaultValue={quietStart} className="rounded bg-surface-container-low px-1">
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-1">
+                {m.quietTo}
+                <select name="quiet_end" defaultValue={quietEnd} className="rounded bg-surface-container-low px-1">
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+                </select>
+              </label>
+              <button type="submit" className="rounded bg-primary px-space-sm py-1 text-on-primary hover:opacity-90">{m.quietSave}</button>
+              <span className="w-full text-label-sm text-on-surface-variant">{m.quietHint}</span>
+            </form>
             <Link href={`/${lang}/account/settings`} className="flex items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md py-2 font-label-md text-label-md text-on-surface shadow-sm hover:bg-surface-container-low">
               <Icon name="tune" className="text-base" /> Preferences
             </Link>
