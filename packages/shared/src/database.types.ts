@@ -9923,6 +9923,31 @@ export type Database = {
         }
         Returns: Json
       }
+      record_ai_usage: {
+        Args: {
+          p_attempts?: number
+          p_input_tokens: number
+          p_model_id: string
+          p_output_tokens: number
+          p_provider: string
+          p_surface: string
+          p_trace_id: string
+        }
+        Returns: string
+      }
+      admin_ai_usage_summary: {
+        Args: { p_days?: number }
+        Returns: Json
+      }
+      admin_set_ai_model_price: {
+        Args: {
+          p_input_usd_per_million: number
+          p_model_id: string
+          p_output_usd_per_million: number
+          p_provider: string
+        }
+        Returns: string
+      }
       record_fie_calculation_run: {
         Args: {
           p_engine_key: string

@@ -510,7 +510,7 @@ Known follow-ups from PR #23 review (not fixed): memory "delete" is soft and kee
 | Human feedback on AI outputs | **BUILT, NOT WIRED** | `record_ai_feedback` |
 | Golden evaluation suite (crop, soil, pest; en, yo, pcm) | **NOT STARTED** (ADR-010; deferred from Batch 03.5) | — |
 | Super-admin intelligence register (usage, cost, guardrail blocks, feedback) | **NOT STARTED** | Gap matrix Req C |
-| Token and cost metering | **NOT STARTED** | — |
+| Token and cost metering | **LIVE** (PR-13) | `20261130000600`, `apps/web/src/lib/ai-usage.ts`; costs need staff-entered prices |
 
 ### 5.9 Cross-cutting: Offline and connectivity
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ASSISTANT_PROMPT_KEY, ASSISTANT_PROMPT_VERSION } from "@cultivanode/shared";
-import { registerAssistantPrompt } from "@/actions/admin-ai";
+import { registerAssistantPrompt, setAiModelPrice } from "@/actions/admin-ai";
 import { AdminForm } from "@/components/admin/admin-form";
 import { MetricCard } from "@/components/live/metric-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/shadcn/table";
@@ -23,7 +23,18 @@ type Overview = {
   prompt_versions: PromptRow[];
 };
 
+type UsageModelRow = { provider: string; model_id: string; surface: string; runs: number; input_tokens: number; output_tokens: number; cost_usd: number | null; has_unpriced: boolean };
+type PriceRow = { provider: string; model_id: string; input_usd_per_million: number; output_usd_per_million: number; effective_from: string };
+type Usage = {
+  totals: { runs: number; input_tokens: number; output_tokens: number; cost_usd: number | null; unpriced_runs: number };
+  by_model: UsageModelRow[];
+  prices: PriceRow[];
+};
+
 const WINDOW_DAYS = 30;
+const fmt = (n: number) => new Intl.NumberFormat("en-NG").format(n);
+const usd = (n: number | null) => (n == null ? "No price set" : `$${Number(n).toFixed(4)}`);
+const field = "rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-md";
 
 export default async function AiGovernancePage() {
   const staff = await requireStaff();
@@ -36,6 +47,8 @@ export default async function AiGovernancePage() {
   const { data, error } = await supabase.rpc("admin_ai_governance_overview", { p_days: WINDOW_DAYS });
   if (error || !data) return <Alert tone="danger">Could not load the AI governance summary. Refresh to try again.</Alert>;
   const o = data as unknown as Overview;
+  const { data: usageData } = await supabase.rpc("admin_ai_usage_summary", { p_days: WINDOW_DAYS });
+  const usage = (usageData ?? null) as unknown as Usage | null;
 
   const total = o.outcomes.reduce((n, r) => n + r.events, 0);
   const count = (outcome: string) => o.outcomes.filter((r) => r.execution_outcome === outcome).reduce((n, r) => n + r.events, 0);
@@ -101,6 +114,71 @@ export default async function AiGovernancePage() {
               </TableBody>
             </Table>
           </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+        <h2 className="font-headline-md text-headline-md text-on-surface">Usage and cost</h2>
+        {!usage ? (
+          <Alert tone="warning">Could not load token usage. Refresh to try again.</Alert>
+        ) : (
+          <>
+            <p className="text-body-sm text-on-surface-variant">
+              {fmt(usage.totals.runs)} metered runs used {fmt(usage.totals.input_tokens)} input and {fmt(usage.totals.output_tokens)} output tokens in the last {o.window_days} days.
+              {" "}Estimated cost: {usd(usage.totals.cost_usd)}
+              {usage.totals.unpriced_runs > 0 ? ` (${fmt(usage.totals.unpriced_runs)} runs are on a model with no price yet, so they are not in the total).` : "."}
+              {" "}Costs use the price entered below that was in force when each run happened.
+            </p>
+            {usage.by_model.length > 0 && (
+              <div className="-mx-6">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-6">Model</TableHead>
+                      <TableHead>Surface</TableHead>
+                      <TableHead className="text-right">Runs</TableHead>
+                      <TableHead className="text-right">Input tokens</TableHead>
+                      <TableHead className="text-right">Output tokens</TableHead>
+                      <TableHead className="pr-6 text-right">Estimated cost</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {usage.by_model.map((m) => (
+                      <TableRow key={`${m.provider}:${m.model_id}:${m.surface}`}>
+                        <TableCell className="pl-6">{m.provider} <span className="font-mono text-label-sm text-on-surface-variant">{m.model_id}</span></TableCell>
+                        <TableCell>{m.surface}</TableCell>
+                        <TableCell className="text-right">{fmt(m.runs)}</TableCell>
+                        <TableCell className="text-right">{fmt(m.input_tokens)}</TableCell>
+                        <TableCell className="text-right">{fmt(m.output_tokens)}</TableCell>
+                        <TableCell className="pr-6 text-right">{m.provider === "rule-engine" ? "Free" : usd(m.cost_usd)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+            {usage.prices.length > 0 && (
+              <p className="text-body-sm text-on-surface-variant">
+                Prices in use (US$ per million tokens, input / output):{" "}
+                {usage.prices.map((p) => `${p.model_id} ${p.input_usd_per_million} / ${p.output_usd_per_million}`).join("; ")}
+              </p>
+            )}
+            {can(staff, "ai.manage") && (
+              <AdminForm action={setAiModelPrice} buttons={[{ label: "Save price" }]}>
+                <p className="text-body-sm text-on-surface-variant">Enter the price from the provider&apos;s own price list. Nothing is filled in for you.</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <select name="provider" className={field} aria-label="Provider" defaultValue="gemini">
+                    <option value="gemini">Gemini</option>
+                    <option value="claude">Claude</option>
+                    <option value="openai">OpenAI</option>
+                  </select>
+                  <input name="model_id" className={field} placeholder="Model id" aria-label="Model id" maxLength={128} required />
+                  <input name="input_price" type="number" step="0.0001" min="0" max="10000" className={field} placeholder="Input $/M" aria-label="Input price per million tokens" required />
+                  <input name="output_price" type="number" step="0.0001" min="0" max="10000" className={field} placeholder="Output $/M" aria-label="Output price per million tokens" required />
+                </div>
+              </AdminForm>
+            )}
+          </>
         )}
       </section>
 
