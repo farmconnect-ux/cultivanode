@@ -9923,6 +9923,21 @@ export type Database = {
         }
         Returns: Json
       }
+      record_fie_calculation_run: {
+        Args: {
+          p_engine_key: string
+          p_engine_version: string
+          p_farm_id?: string
+          p_inputs: Json
+          p_outputs?: Json
+          p_profile_id?: string
+          p_protocol_version?: string
+          p_reason_codes?: string[]
+          p_result_status: string
+          p_trace_id?: string
+        }
+        Returns: Json
+      }
       record_fie_recommendation: {
         Args: {
           p_context_snapshot_hash?: string
