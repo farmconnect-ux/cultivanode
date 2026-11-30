@@ -25,11 +25,13 @@ export type ProposalRow = {
   farm_id: string;
   recommendation_id: string | null;
   action_type: string;
-  payload: { title?: string; due_date?: string; priority?: string } | null;
+  payload: { title?: string; description?: string | null; due_date?: string; priority?: string } | null;
   status: string;
   created_at: string;
   expires_at: string;
   decision_reason: string | null;
+  /** PR-16: "system" when a farm monitor drafted it from an alert; it always needs a person to approve. */
+  proposed_via?: "user" | "system";
 };
 
 export type ActionTypeRow = { action_type: string; label: string; risk_tier: string; ceiling_level: number; executable: boolean; note: string | null };

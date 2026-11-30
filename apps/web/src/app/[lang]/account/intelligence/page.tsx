@@ -36,7 +36,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
       .select("id, monitor_key, severity, status, evidence, detected_at, farmer_response")
       .in("farm_id", ids).eq("status", "open").order("detected_at", { ascending: false }).limit(50),
     db.from("fie_action_proposals")
-      .select("id, farm_id, recommendation_id, action_type, payload, status, created_at, expires_at, decision_reason")
+      .select("id, farm_id, recommendation_id, action_type, payload, status, created_at, expires_at, decision_reason, proposed_via")
       .in("farm_id", ids).eq("status", "proposed").gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false }).limit(20),
   ]);
@@ -77,6 +77,12 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
                           <span className="text-on-surface">{proposalTitle(p)}</span>
                         )}
                         <span className="text-on-surface-variant">{p.payload?.due_date ? ` · due ${p.payload.due_date}` : ""}</span>
+                        {p.proposed_via === "system" && (
+                          <span className="mt-1 flex flex-wrap items-center gap-2">
+                            <Pill tone="neutral" icon="edit_note">Drafted from a farm alert</Pill>
+                            {p.payload?.description && <span className="text-on-surface-variant">{p.payload.description}</span>}
+                          </span>
+                        )}
                       </span>
                       <span className="flex items-center gap-2">
                         <ActionButton action={approveAction} hidden={{ lang, id: p.id, recommendation_id: p.recommendation_id ?? "" }} label="Approve" icon="check" tone="secondary" />
