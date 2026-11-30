@@ -298,6 +298,8 @@ const yo: Dictionary = {
     thanks: 'A ti fipamọ́. Sọ fún wa lórí ojú-òpó wẹ́ẹ̀bù bí ó ṣe lọ.',
     failed: 'A kò lè fipamọ́. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.',
     evidence: 'Ó dá lórí àkọsílẹ̀ oko {n}. Òtítọ́ {m} kò sí.',
+    queued: 'A ti fipamọ́ sórí fóònù yìí. A ó fi ránṣẹ́ nígbà tí íntánẹ́ẹ̀tì bá padà.',
+    savedCopy: 'Kò sí íntánẹ́ẹ̀tì. Ohun tí a fipamọ́ sórí fóònù yìí ní {time} ni ìwọ ń wò.',
     kinds: { information: 'Ìfitónilétí', risk: 'Ewu', recommendation: 'Ìmọ̀ràn' },
   },
   alerts: {

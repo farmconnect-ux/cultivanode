@@ -11,6 +11,16 @@ const mockFrom = vi.fn(() => query);
 
 vi.mock('../supabase', () => ({ supabase: { from: mockFrom, rpc: mockRpc } }));
 vi.mock('../monitoring', () => ({ reportError: vi.fn() }));
+const mockStore = new Map<string, string>();
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: async (k: string) => mockStore.get(k) ?? null,
+    setItem: async (k: string, v: string) => void mockStore.set(k, v),
+    removeItem: async (k: string) => void mockStore.delete(k),
+  },
+}));
+vi.mock('expo-crypto', () => ({ randomUUID: () => 'id-1' }));
+vi.mock('react-native', () => ({ AppState: { currentState: 'active', addEventListener: () => ({ remove: () => undefined }) } }));
 
 const NOW = Date.parse('2026-11-30T06:00:00Z');
 const row = (over: Record<string, unknown> = {}) => ({

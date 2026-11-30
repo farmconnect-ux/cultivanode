@@ -2,7 +2,9 @@
 // starts with "farm_". The phone shows the open ones for the chosen farm and lets the farmer answer
 // Useful / Not useful / Done through respond_to_intelligence_event, the same path as the website.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isOfflineError, readFeed, saveFeed } from './feed-cache';
 import { reportError } from './monitoring';
+import { enqueue, pending } from './outbox';
 import { supabase } from './supabase';
 
 const loose = supabase as unknown as SupabaseClient;
@@ -64,6 +66,22 @@ export function toFarmAlerts(rows: Row[], farmId: string): FarmAlert[] {
 
 /** Open (unanswered) farm alerts for a farm, newest first. */
 export async function loadFarmAlerts(farmId: string): Promise<FarmAlert[]> {
+  return (await loadFarmAlertFeed(farmId)).items;
+}
+
+/** Farm alerts, saved on the phone each time they load; with no signal the saved copy (OFF-AC-02). */
+export async function loadFarmAlertFeed(farmId: string): Promise<{ items: FarmAlert[]; savedAt: string | null }> {
+  const queued = new Set((await pending('alert_answer').catch(() => [])).map((i) => String(i.payload.notification_id)));
+  const fresh = await fetchAlerts(farmId);
+  if (fresh) {
+    await saveFeed('alerts', farmId, fresh);
+    return { items: fresh.filter((a) => !queued.has(a.id)), savedAt: null };
+  }
+  const saved = await readFeed<FarmAlert>('alerts', farmId);
+  return saved ? { items: saved.items.filter((a) => !queued.has(a.id)), savedAt: saved.savedAt } : { items: [], savedAt: null };
+}
+
+async function fetchAlerts(farmId: string): Promise<FarmAlert[] | null> {
   const { data, error } = await loose
     .from('notifications')
     .select('id, kind, data, created_at')
@@ -72,19 +90,29 @@ export async function loadFarmAlerts(farmId: string): Promise<FarmAlert[]> {
     .order('created_at', { ascending: false })
     .limit(30);
   if (error) {
-    reportError('farm_alerts_load_failed', error);
-    return [];
+    if (!isOfflineError(error)) reportError('farm_alerts_load_failed', error);
+    return null;
   }
   return toFarmAlerts((data ?? []) as Row[], farmId);
 }
 
+/** Sends one answer and marks the notification read. Returns the RPC error, if any. */
+export async function sendAlertAnswer(notificationId: string, eventId: string, response: AlertResponse) {
+  const { error } = await loose.rpc('respond_to_intelligence_event', { p_event_id: eventId, p_response: response });
+  if (error) return error;
+  await loose.rpc('mark_notifications_read', { p_ids: [notificationId] });
+  return null;
+}
+
 /** Saves the farmer's answer, then marks the notification read so it leaves the list. */
-export async function answerFarmAlert(alert: Pick<FarmAlert, 'id' | 'eventId'>, response: AlertResponse): Promise<boolean> {
-  const { error } = await loose.rpc('respond_to_intelligence_event', { p_event_id: alert.eventId, p_response: response });
-  if (error) {
-    reportError('farm_alerts_answer_failed', error, { response });
-    return false;
+export async function answerFarmAlert(alert: Pick<FarmAlert, 'id' | 'eventId'>, response: AlertResponse, userId?: string): Promise<boolean> {
+  const error = await sendAlertAnswer(alert.id, alert.eventId, response);
+  if (!error) return true;
+  if (isOfflineError(error) && userId) {
+    // No signal: the answer waits on the phone and is checked again by the server when it is sent.
+    await enqueue('alert_answer', userId, { notification_id: alert.id, event_id: alert.eventId, response });
+    return true;
   }
-  await loose.rpc('mark_notifications_read', { p_ids: [alert.id] });
-  return true;
+  reportError('farm_alerts_answer_failed', error, { response });
+  return false;
 }
