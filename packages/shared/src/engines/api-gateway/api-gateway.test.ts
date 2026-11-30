@@ -80,7 +80,8 @@ describe('CultivaNode Engines Client (Modular In-Memory Execution)', () => {
 
     // 3. Spray Planner engine
     const spray = await client.planSpray('mancozeb-80wp', 1.5, '2026-06-01', '2026-06-20');
-    expect(spray.totalChemicalRequiredLitersOrKg).toBe(3.75);
+    expect(spray.doseStatus).toBe('no_verified_dose');
+    expect(spray.totalChemicalRequiredLitersOrKg).toBeNull();
 
     // 4. AI Guardrail engine
     const guardrail = client.checkAIGuardrails('Please apply Dithane M-45 for blight.');

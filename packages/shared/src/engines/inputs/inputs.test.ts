@@ -112,34 +112,20 @@ describe('Fertiliser Engine', () => {
 });
 
 describe('Spray Planner Engine', () => {
-  it('generates a compliant spray plan for Mancozeb on tomato', () => {
-    const plan = generateSprayPlan(
-      'mancozeb-80wp',
-      2.0,
-      '2026-05-01',
-      '2026-08-15' // well after the 7-day PHI
-    );
-
+  it('returns no dose, quantity or safe-harvest date while no verified label protocol exists', () => {
+    const plan = generateSprayPlan('mancozeb-80wp', 2.0, '2026-05-01', '2026-08-15');
     expect(plan.productName).toContain('Mancozeb');
-    expect(plan.totalChemicalRequiredLitersOrKg).toBe(5.0); // 2.5 kg/ha * 2ha
-    expect(plan.knapsackTanksCount).toBeGreaterThan(0);
-    expect(plan.preHarvestIntervalDays).toBe(7);
-    expect(plan.earliestSafeHarvestDate).toBe('2026-05-08');
+    expect(plan.doseStatus).toBe('no_verified_dose');
+    expect(plan.totalChemicalRequiredLitersOrKg).toBeNull();
+    expect(plan.dosePerTankMlOrGrams).toBeNull();
+    expect(plan.knapsackTanksCount).toBeNull();
+    expect(plan.preHarvestIntervalDays).toBeNull();
+    expect(plan.earliestSafeHarvestDate).toBeNull();
+    expect(plan.safetyWarnings.join(' ')).not.toMatch(/\d/);
   });
 
   it('refuses atrazine, prohibited in Nigeria from 1 January 2025', () => {
     expect(() => generateSprayPlan('atrazine-500sc', 1.0, '2026-05-01', '2026-09-01')).toThrow('BANNED');
-  });
-
-  it('rejects spray if planned harvest violates Pre-Harvest Interval (PHI)', () => {
-    expect(() =>
-      generateSprayPlan(
-        'mancozeb-80wp',
-        1.0,
-        '2026-07-01',
-        '2026-07-05' // Harvest only 4 days later, violates the 7-day PHI
-      )
-    ).toThrow('PRE-HARVEST INTERVAL VIOLATION');
   });
 
   it('rejects banned agrochemicals in Nigeria', () => {
