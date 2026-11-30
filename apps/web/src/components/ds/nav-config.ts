@@ -71,6 +71,7 @@ const farmer: NavGroup[] = [
       { href: "/account/intelligence", label: "Alerts & Advice", icon: "tips_and_updates" },
       { href: "/account/risk", label: "Farm Health & Risk", icon: "shield_with_heart", flag: "module_risk" },
       { href: "/account/assistant", label: "Farm assistant", icon: "neurology" },
+      { href: "/account/spray-planner", label: "Spray planner", icon: "water_drop" },
     ],
   },
 ];
