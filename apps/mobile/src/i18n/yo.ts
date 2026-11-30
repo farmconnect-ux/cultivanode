@@ -291,6 +291,15 @@ const yo: Dictionary = {
     openMarket: 'Ṣí ọjà',
     soon: 'Ń bọ̀ láìpẹ́',
   },
+  recommendations: {
+    title: 'Àwọn ìmọ̀ràn',
+    accept: 'Gbà á',
+    reject: 'Kọ̀ ọ́',
+    thanks: 'A ti fipamọ́. Sọ fún wa lórí ojú-òpó wẹ́ẹ̀bù bí ó ṣe lọ.',
+    failed: 'A kò lè fipamọ́. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.',
+    evidence: 'Ó dá lórí àkọsílẹ̀ oko {n}. Òtítọ́ {m} kò sí.',
+    kinds: { information: 'Ìfitónilétí', risk: 'Ewu', recommendation: 'Ìmọ̀ràn' },
+  },
   alerts: {
     title: 'Ìkìlọ̀ oko',
     useful: 'Ó wúlò',

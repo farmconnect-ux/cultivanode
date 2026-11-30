@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fill, useI18n } from '../i18n';
 import { greeting, shortDate, whenLabel, daysFromToday } from '../lib/dates';
 import { answerFarmAlert, loadFarmAlerts, type AlertResponse, type FarmAlert } from '../lib/alerts';
+import { decideRecommendation, loadOpenRecommendations, type Decision, type Recommendation } from '../lib/recommendations';
 import { loadCrops, loadJobs, markJobDone, type Crop, type Job } from '../lib/farm';
 import { isFarmer, useSession } from '../lib/session';
 import { loadFarmWeather, type FarmWeather } from '../lib/weather';
@@ -47,23 +48,28 @@ export function HomeScreen({ toast, onGo }: Props) {
   const [picker, setPicker] = useState(false);
   const [alerts, setAlerts] = useState<FarmAlert[]>([]);
   const [busyAlert, setBusyAlert] = useState<string | null>(null);
+  const [recs, setRecs] = useState<Recommendation[]>([]);
+  const [busyRec, setBusyRec] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!farm) {
       setCrops([]);
       setJobs([]);
       setAlerts([]);
+      setRecs([]);
       loadFarmWeather(account?.profile.state ?? null).then(setWeather);
       return;
     }
-    const [cr, w, al] = await Promise.all([
+    const [cr, w, al, rc] = await Promise.all([
       loadCrops(farm.id).catch(() => [] as Crop[]),
       loadFarmWeather(farm.state),
       loadFarmAlerts(farm.id).catch(() => [] as FarmAlert[]),
+      loadOpenRecommendations(farm.id).catch(() => [] as Recommendation[]),
     ]);
     setCrops(cr);
     setWeather(w);
     setAlerts(al);
+    setRecs(rc);
     setJobs(await loadJobs(farm.id, cr).catch(() => [] as Job[]));
   }, [farm, account?.profile.state]);
 
@@ -96,6 +102,18 @@ export function HomeScreen({ toast, onGo }: Props) {
       setMessage(h.doneToast);
     } else {
       setMessage(t.common.offline);
+    }
+  }
+
+  async function decide(rec: Recommendation, decision: Decision) {
+    setBusyRec(rec.id);
+    const ok = await decideRecommendation(rec.id, decision);
+    setBusyRec(null);
+    if (ok) {
+      setRecs((rs) => rs.filter((r) => r.id !== rec.id));
+      setMessage(t.recommendations.thanks);
+    } else {
+      setMessage(t.recommendations.failed);
     }
   }
 
@@ -155,6 +173,15 @@ export function HomeScreen({ toast, onGo }: Props) {
           <SectionTitle title={t.alerts.title} />
           {alerts.map((a) => (
             <AlertCard key={a.id} alert={a} busy={busyAlert === a.id} onAnswer={(r) => answer(a, r)} />
+          ))}
+        </View>
+      ) : null}
+
+      {farmer && farm && recs.length > 0 ? (
+        <View style={styles.group}>
+          <SectionTitle title={t.recommendations.title} />
+          {recs.map((r) => (
+            <RecommendationCard key={r.id} rec={r} busy={busyRec === r.id} onDecide={(d) => decide(r, d)} />
           ))}
         </View>
       ) : null}
@@ -282,6 +309,23 @@ function AlertCard({ alert, busy, onAnswer }: { alert: FarmAlert; busy: boolean;
         <Button title={a.useful} compact variant="secondary" disabled={busy} onPress={() => onAnswer('useful')} style={styles.flex} />
         <Button title={a.notUseful} compact variant="ghost" disabled={busy} onPress={() => onAnswer('not_useful')} style={styles.flex} />
         <Button title={a.done} compact icon="check" loading={busy} onPress={() => onAnswer('done')} style={styles.flex} />
+      </View>
+    </Card>
+  );
+}
+
+function RecommendationCard({ rec, busy, onDecide }: { rec: Recommendation; busy: boolean; onDecide: (d: Decision) => void }) {
+  const { t } = useI18n();
+  const r = t.recommendations;
+  return (
+    <Card>
+      <Pill tone={rec.kind === 'risk' ? 'amber' : 'green'}>{r.kinds[rec.kind]}</Pill>
+      <Text variant="heading">{rec.title}</Text>
+      <Text muted numberOfLines={4}>{rec.summary}</Text>
+      <Text variant="small" muted>{fill(r.evidence, { n: String(rec.evidenceCount), m: String(rec.missingCount) })}</Text>
+      <View style={styles.actions}>
+        <Button title={r.accept} compact icon="check" loading={busy} onPress={() => onDecide('accepted')} style={styles.flex} />
+        <Button title={r.reject} compact variant="ghost" disabled={busy} onPress={() => onDecide('rejected')} style={styles.flex} />
       </View>
     </Card>
   );

@@ -290,6 +290,15 @@ const en = {
     openMarket: 'Open the market',
     soon: 'Coming soon',
   },
+  recommendations: {
+    title: 'Recommendations',
+    accept: 'Accept',
+    reject: 'Reject',
+    thanks: 'Saved. Tell us later how it went on the website.',
+    failed: 'Could not save that. Please try again.',
+    evidence: 'Based on {n} farm records. {m} facts missing.',
+    kinds: { information: 'Information', risk: 'Risk', recommendation: 'Recommendation' },
+  },
   alerts: {
     title: 'Farm alerts',
     useful: 'Useful',
