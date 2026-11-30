@@ -316,6 +316,11 @@ const yo: Dictionary = {
       farm_stock_low: 'Ohun èlò ti fẹ́ tán ní {name}: {title} kù sí {note}. Ra òmíràn kí iṣẹ́ rẹ tó ń bọ̀ tó nílò rẹ̀.',
       farm_stock_expiring: '{title} ní {name} yóò bàjẹ́ ní {date}. Lò ó ṣáájú ọjọ́ náà tàbí kí o yà á sọ́tọ̀.',
       farm_stock_shortfall: '{title} kò tó ní {name} fún iṣẹ́ láti {date}: èyí tí a nílò / èyí tó wà ni {note}. Ra òmíràn tàbí yí ètò padà ṣáájú ọjọ́ náà.',
+      farm_harvest_window: 'Àkókò ìkórè ń bọ̀ ní {name}: {title} yóò ṣetán ní àyíká {date}. Ṣètò òṣìṣẹ́, àpò àti ọkọ̀ báyìí.',
+      farm_budget_overrun: 'Ìkìlọ̀ ìnáwó ní {name}: {title} ti ná {note}. Ṣàyẹ̀wò ìnáwó kí owó míràn tó wọlé.',
+      farm_maintenance_due: 'Àkókò àtúnṣe ní {name}: {title} nílò àtúnṣe ({note}). Ṣètò rẹ̀ ṣáájú iṣẹ́ tó kàn.',
+      farm_labour_shortfall: 'Òṣìṣẹ́ kò tó ní {name}: {title} ní iṣẹ́ tó pọ̀ ju ohun tí àwọn òṣìṣẹ́ rẹ lè ṣe lọ ({note}). Yan tàbí gba òṣìṣẹ́ kí iṣẹ́ má bàa pẹ́.',
+      farm_feed_running_out: 'Oúnjẹ ẹran ti fẹ́ tán ní {name}: {title} yóò tó fún nǹkan bí {note} bí ẹ ṣe ń bọ́ wọn báyìí. Ra òmíràn kí ó tó tán.',
     },
   },
   hire: {

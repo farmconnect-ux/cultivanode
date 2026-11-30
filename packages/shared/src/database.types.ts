@@ -7222,16 +7222,25 @@ export type Database = {
         Row: {
           farm_alert_email: boolean
           profile_id: string
+          quiet_end: number
+          quiet_hours_on: boolean
+          quiet_start: number
           updated_at: string
         }
         Insert: {
           farm_alert_email?: boolean
           profile_id: string
+          quiet_end?: number
+          quiet_hours_on?: boolean
+          quiet_start?: number
           updated_at?: string
         }
         Update: {
           farm_alert_email?: boolean
           profile_id?: string
+          quiet_end?: number
+          quiet_hours_on?: boolean
+          quiet_start?: number
           updated_at?: string
         }
         Relationships: []
@@ -9015,6 +9024,10 @@ export type Database = {
       }
       respond_to_intelligence_event: {
         Args: { p_event_id: string; p_response: string }
+        Returns: undefined
+      }
+      set_alert_quiet_hours: {
+        Args: { p_end?: number; p_on: boolean; p_start?: number }
         Returns: undefined
       }
       set_farm_alert_email: {

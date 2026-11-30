@@ -315,6 +315,11 @@ const en = {
       farm_stock_low: 'Low stock on {name}: {title} is down to {note}. Restock before your next job needs it.',
       farm_stock_expiring: '{title} on {name} expires on {date}. Use it before then or set it aside.',
       farm_stock_shortfall: 'Not enough {title} on {name} for the jobs from {date}: needed / free is {note}. Buy more or change the plan before then.',
+      farm_harvest_window: 'Harvest window coming on {name}: {title} is expected to be ready around {date}. Plan labour, bags and transport now.',
+      farm_budget_overrun: 'Budget alert on {name}: {title} has used {note}. Check the spending before more costs come in.',
+      farm_maintenance_due: 'Maintenance due on {name}: {title} needs servicing ({note}). Book it before the next job.',
+      farm_labour_shortfall: 'Labour shortfall on {name}: {title} has more planned work than your active workers can cover ({note}). Assign or hire help before the jobs fall behind.',
+      farm_feed_running_out: 'Feed running low on {name}: {title} will last about {note} at the recent feeding rate. Restock before it runs out.',
     },
   },
   hire: {
