@@ -15,7 +15,7 @@ This is the canonical release-status record. A feature is not release-ready just
 
 | Item | Production | Staging | Note |
 |---|---|---|---|
-| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261129000700`. |
+| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261130000100`. |
 | Edge Functions | **8**: `agent-onboard`, `farm-weather-worker`, `integration-test`, `send-email`, `send-notifications`, `send-sms`, `verify-identity`, `weather` | 8/8 on 28 Nov | |
 | Cron jobs | `cultivanode-farm-monitors` (05:00 UTC), `cultivanode-wake-weather-worker` (04:30 UTC), `cultivanode-wake-email-worker` (every 15 min), `cultivanode-wake-sms-worker` (every min), `cultivanode-expire-bookings` (every 5 min), `cultivanode-autoconfirm-bookings` (every 15 min) | | All through the scheduler wrapper. |
 | Feature flags ON | `module_farm_map`, `module_fleet`, `module_harvest`, `module_livestock` | | |
@@ -44,7 +44,8 @@ This is the canonical release-status record. A feature is not release-ready just
 | PR #41, #42 (audit PR-5, PR-7a) | Ledger and blueprint truth pass; assistant golden eval v0 | None. |
 | PR #43 (audit PR-7b) | AI governance page (prompt registration, outcome and feedback counts); audit rows link to the registered prompt | `20261129000400` (applied on merge). |
 | PR #44 (audit PR-6a) | Live Farm Context: equipment domain (`farm_equipment_assets`, LFC domain 13); planned inputs and notes on operations | Applied (`20261129000500`, verified 29 Nov). |
-| Audit PR-6b (decision D5: link to stock movements) | Inputs used on an operation recorded as stock consumptions linked by `operation_id` (`record_operation_input`); planned inputs linked to stock; `inventory_shortfall_before_operation` monitor (7-day window, alert `farm_stock_shortfall`); assistant sees recorded use apart from plans | `20261129000600` (applies on merge). Shortfall **emails** need the `send-email` Edge Function redeployed; in-app alerts do not. |
+| PR #45 (audit PR-6b, decision D5: link to stock movements) | Inputs used on an operation recorded as stock consumptions linked by `operation_id` (`record_operation_input`); planned inputs linked to stock; `inventory_shortfall_before_operation` monitor (7-day window, alert `farm_stock_shortfall`); assistant sees recorded use apart from plans | Applied (`20261129000600`, verified 29 Nov). `send-email` redeployed by the owner 30 Nov. |
+| PR-8 (blueprint BP-2) | Recommendation record: every audited answer stored as a farm-visible recommendation with provenance copied from its audit row; accept / reject / modify with reason; farmer-reported outcomes; answer feedback decides the matching recommendation | `20261130000000` (applies on merge). |
 
 ## Journey ledger
 
@@ -66,7 +67,7 @@ This is the canonical release-status record. A feature is not release-ready just
 1. **Staging AI checks** (needs a Gemini key on Staging): 3 assistant answers logged `completed` (PR #37); weather domain not "missing" and audit `context_refs` include `weather_cache` (PR #38); one photo analysis writes one `photo-diagnosis-v1` row with `ai_photo_diagnosis` ON on Staging only (PR #39).
 2. Replace mock SMS and identity providers with verified live ones before `marketplace_live` or `phone_sign_in` go ON.
 3. Run and record real-device journeys (Android and iOS, weak connectivity) and live payment gateway callbacks.
-4. Register the assistant prompt version in Admin → AI governance (super admin, one click) so audit rows carry `prompt_version_id` (audit PR-7); confirm the page shows it as linked. Golden eval v0 is in CI ([GOLDEN_EVAL.md](architecture/fie/GOLDEN_EVAL.md)): 50 required safety and routing cases in en/yo/pcm plus 6 recorded gaps. It has no live model, so it does not measure provider answer quality.
+4. ~~Register the assistant prompt version~~ done 30 Nov (assistant-v1, hash matches code); confirm the page shows new answers as linked. Golden eval v0 is in CI ([GOLDEN_EVAL.md](architecture/fie/GOLDEN_EVAL.md)): 50 required safety and routing cases in en/yo/pcm plus 6 recorded gaps. It has no live model, so it does not measure provider answer quality.
 5. Turn on branch protection for `main` with required CI (decision D7).
 6. Record pilot provenance: separate seeded/test rows from real users before reporting outcomes.
 7. Re-run Supabase security and performance advisors after each hosted migration.

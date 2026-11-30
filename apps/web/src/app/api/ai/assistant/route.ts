@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiConfig } from "@/lib/ai-config";
 import { redactProviderError } from "@/lib/provider-error";
 import { recordAiAuditEvent } from "@/lib/ai-audit";
+import { recordAssistantRecommendation } from "@/lib/fie-recommendations";
 import { resolveAssistantPromptVersionId } from "@/lib/ai-prompt-registry";
 import { classifyExecutionOutcome, firstConfiguredProvider } from "@/lib/ai-audit-outcome";
 import {
@@ -390,6 +391,27 @@ export async function POST(req: Request) {
       );
     }
 
+    // PR-8 (BP-2): the audited answer becomes a recommendation the farm can decide on.
+    const recommendationId = await recordAssistantRecommendation({
+      traceId,
+      query: body.query?.trim() ?? "",
+      answer: result.answer,
+      executionOutcome,
+      passedSafetyGuardrail: result.passedSafetyGuardrail,
+      cropCycleId: verifiedCtxRes.verifiedContext?.cropCycleId ?? null,
+      contextRefs: auditContextRefs,
+      sufficiency: {
+        recommendationStatus: result.recommendationStatus,
+        numericGuardrailBlocked: result.numericGuardrailBlocked,
+        numericGuardrailReasonCode: result.numericGuardrailReasonCode,
+        subjectAmbiguous: Boolean(result.subjectAmbiguity),
+        degradedGrounding: evidencePackage?.degradedGrounding ?? null,
+        memoryRetrieval: persistentMemoryOutcome.status,
+        standardsRetrieval: publishedStandardsOutcome.status,
+        missingInformation: (snapshot.missingInformation ?? []).slice(0, 20),
+      },
+    });
+
     if (result.providerErrors.length > 0) {
       logger.warn("ai_assistant_fallback", {
         provider: result.providerUsed,
@@ -406,6 +428,7 @@ export async function POST(req: Request) {
       ...result,
       traceId,
       auditStatus: "persisted",
+      recommendationId,
       ...(evidencePackage
         ? {
             groundedEvidence: {
