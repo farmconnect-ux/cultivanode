@@ -45,7 +45,8 @@ This is the canonical release-status record. A feature is not release-ready just
 | PR #43 (audit PR-7b) | AI governance page (prompt registration, outcome and feedback counts); audit rows link to the registered prompt | `20261129000400` (applied on merge). |
 | PR #44 (audit PR-6a) | Live Farm Context: equipment domain (`farm_equipment_assets`, LFC domain 13); planned inputs and notes on operations | Applied (`20261129000500`, verified 29 Nov). |
 | PR #45 (audit PR-6b, decision D5: link to stock movements) | Inputs used on an operation recorded as stock consumptions linked by `operation_id` (`record_operation_input`); planned inputs linked to stock; `inventory_shortfall_before_operation` monitor (7-day window, alert `farm_stock_shortfall`); assistant sees recorded use apart from plans | Applied (`20261129000600`, verified 29 Nov). `send-email` redeployed by the owner 30 Nov. |
-| PR-8 (blueprint BP-2) | Recommendation record: every audited answer stored as a farm-visible recommendation with provenance copied from its audit row; accept / reject / modify with reason; farmer-reported outcomes; answer feedback decides the matching recommendation | `20261130000000` (applies on merge). |
+| PR-8 (blueprint BP-2) | Recommendation record: every audited answer stored as a farm-visible recommendation with provenance copied from its audit row; accept / reject / modify with reason; farmer-reported outcomes; answer feedback decides the matching recommendation | `20261130000000` (applied to Prod on merge of #46). |
+| PR-9 (Engine 5 feed) | Intelligence feed: web `/account/intelligence` with open alerts and advice to decide, a detail page with evidence, missing facts, provenance and history, and an outcome dialog; mobile home screen lists open recommendations with accept and reject | None. |
 
 ## Journey ledger
 
