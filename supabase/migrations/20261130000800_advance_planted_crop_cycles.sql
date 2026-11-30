@@ -19,7 +19,7 @@ begin
   update public.crop_cycles
      set status = 'planting',
          current_stage = case
-           when current_stage is null or lower(trim(current_stage)) = 'planning' then 'Planting'
+           when lower(trim(current_stage)) = 'planning' then 'Planting'
            else current_stage
          end,
          updated_at = now()

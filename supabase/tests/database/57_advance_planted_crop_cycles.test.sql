@@ -16,7 +16,7 @@ insert into public.farms (id, owner_id, name, location, area_ha, zone, state, lg
 insert into public.crop_cycles (id, farm_id, crop_id, season, status, current_stage, target_area_ha, planting_date, expected_harvest_date) values
   ('57000000-0000-4000-8000-000000000301', '57000000-0000-4000-8000-000000000101', 'maize', 's', 'planning', 'Planning', 1.0,
    (now() at time zone 'Africa/Lagos')::date - 7, (now() at time zone 'Africa/Lagos')::date + 90),
-  ('57000000-0000-4000-8000-000000000302', '57000000-0000-4000-8000-000000000101', 'cassava', 's', 'planning', null, 1.0,
+  ('57000000-0000-4000-8000-000000000302', '57000000-0000-4000-8000-000000000101', 'cassava', 's', 'planning', 'planning', 1.0,
    (now() at time zone 'Africa/Lagos')::date, (now() at time zone 'Africa/Lagos')::date + 300),
   ('57000000-0000-4000-8000-000000000303', '57000000-0000-4000-8000-000000000101', 'tomato', 's', 'planning', 'Planning', 1.0,
    (now() at time zone 'Africa/Lagos')::date + 7, (now() at time zone 'Africa/Lagos')::date + 100),
@@ -32,7 +32,7 @@ select is(
 );
 select is((select status from public.crop_cycles where id = '57000000-0000-4000-8000-000000000301'), 'planting', 'past planting date moves to planting');
 select is((select current_stage from public.crop_cycles where id = '57000000-0000-4000-8000-000000000301'), 'Planting', 'the default Planning stage becomes Planting');
-select is((select status from public.crop_cycles where id = '57000000-0000-4000-8000-000000000302'), 'planting', 'planting date of today moves to planting');
+select is((select status || '/' || current_stage from public.crop_cycles where id = '57000000-0000-4000-8000-000000000302'), 'planting/Planting', 'planting date of today moves to planting');
 select is((select status from public.crop_cycles where id = '57000000-0000-4000-8000-000000000303'), 'planning', 'a future planting date stays planning');
 select is((select current_stage from public.crop_cycles where id = '57000000-0000-4000-8000-000000000304'), 'Nursery', 'a stage the farmer wrote is kept');
 select is((select status from public.crop_cycles where id = '57000000-0000-4000-8000-000000000305'), 'completed', 'completed cycles are untouched');
