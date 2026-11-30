@@ -86,12 +86,33 @@ export interface GroundedAiAssistantRequest {
   subjectAmbiguity?: SubjectAmbiguity | null;
 }
 
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+interface ModelReply {
+  text: string;
+  usage: TokenUsage | null;
+}
+
+function tokenUsage(input: unknown, output: unknown): TokenUsage | null {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
+  const i = n(input);
+  const o = n(output);
+  return i === null && o === null ? null : { inputTokens: i ?? 0, outputTokens: o ?? 0 };
+}
+
 export interface GroundedAiAssistantResponse {
   answer: string;
   language: AppLanguage | 'pcm';
   providerUsed: AiProvider;
   /** The exact model that answered (empty for the rule engine). */
   modelUsed: string;
+  /** Tokens the answering model reported (null for the rule engine or when the provider sent none). */
+  tokenUsage: TokenUsage | null;
+  /** Model calls made for this answer, including failed ones. */
+  modelAttempts: number;
   /**
    * Why a provider that was actually called failed, or why one with a key was not started (overall
    * deadline). For server logs only; never shown to farmers. A provider with no key is NOT listed
@@ -226,7 +247,7 @@ async function callClaude(
   apiKey: string,
   model: string,
   timeoutMs: number
-): Promise<string> {
+): Promise<ModelReply> {
   const content: Array<Record<string, unknown>> = [];
   if (imageBase64) {
     content.push({
@@ -255,10 +276,13 @@ async function callClaude(
       const errText = await res.text().catch(() => '');
       throw new Error(`Claude ${model} error status ${res.status}: ${errText.slice(0, 200)}`);
     }
-    const data = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
+    const data = (await res.json()) as {
+      content?: Array<{ type: string; text?: string }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
     const answer = (data.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('');
     if (!answer.trim()) throw new Error(`Empty response from Claude ${model}`);
-    return answer.trim();
+    return { text: answer.trim(), usage: tokenUsage(data.usage?.input_tokens, data.usage?.output_tokens) };
   } finally {
     clearTimeout(timer);
   }
@@ -274,7 +298,7 @@ async function callGemini(
   apiKey: string,
   model: string,
   timeoutMs: number
-): Promise<string> {
+): Promise<ModelReply> {
   // The key goes in a header, not the URL, so it never lands in request logs.
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
@@ -321,11 +345,12 @@ async function callGemini(
 
     const data = await res.json() as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
     };
 
     const answer = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
     if (!answer) throw new Error('Empty response from Gemini');
-    return answer.trim();
+    return { text: answer.trim(), usage: tokenUsage(data.usageMetadata?.promptTokenCount, data.usageMetadata?.candidatesTokenCount) };
   } finally {
     clearTimeout(timer);
   }
@@ -341,7 +366,7 @@ async function callOpenAI(
   apiKey: string,
   model: string,
   timeoutMs: number
-): Promise<string> {
+): Promise<ModelReply> {
   const url = 'https://api.openai.com/v1/chat/completions';
 
   const userContent: Array<{ type: string; text?: string; image_url?: { url: string } }> = [
@@ -388,11 +413,12 @@ async function callOpenAI(
 
     const data = await res.json() as {
       choices?: Array<{ message?: { content?: string } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
 
     const answer = data.choices?.[0]?.message?.content;
     if (!answer) throw new Error('Empty response from OpenAI');
-    return answer.trim();
+    return { text: answer.trim(), usage: tokenUsage(data.usage?.prompt_tokens, data.usage?.completion_tokens) };
   } finally {
     clearTimeout(timer);
   }
@@ -424,6 +450,8 @@ export async function askGroundedAiAssistant(
   let rawAnswer = '';
   let providerUsed: AiProvider = 'rule-engine';
   let modelUsed = '';
+  let usage: TokenUsage | null = null;
+  let attemptsMade = 0;
   const providerErrors: string[] = [];
   const reason = (e: unknown) => (e instanceof Error ? (e.name === 'AbortError' ? 'timeout' : e.message) : 'unknown').slice(0, 160);
   const deadlineAt = params.deadlineMs && params.deadlineMs > 0 ? Date.now() + params.deadlineMs : Number.POSITIVE_INFINITY;
@@ -433,7 +461,7 @@ export async function askGroundedAiAssistant(
     gemini: params.geminiApiKey,
     openai: params.openaiApiKey,
   };
-  const attempts: Record<AiLlmProvider, Array<{ model: string; run: (model: string, ms: number) => Promise<string> }>> = {
+  const attempts: Record<AiLlmProvider, Array<{ model: string; run: (model: string, ms: number) => Promise<ModelReply> }>> = {
     claude: (params.claudeModels?.length ? params.claudeModels : DEFAULT_CLAUDE_MODELS).map((model) => ({
       model,
       run: (m: string, ms: number) => callClaude(groundedPrompt, params.imageBase64, mimeType, params.anthropicApiKey!, m, ms),
@@ -459,8 +487,11 @@ export async function askGroundedAiAssistant(
         providerErrors.push(`${provider} ${model}: not started, overall deadline reached`);
         continue;
       }
+      attemptsMade += 1;
       try {
-        rawAnswer = await run(model, Math.min(timeoutMs, remaining));
+        const reply = await run(model, Math.min(timeoutMs, remaining));
+        rawAnswer = reply.text;
+        usage = reply.usage;
         providerUsed = provider;
         modelUsed = model;
         break outer;
@@ -527,6 +558,8 @@ export async function askGroundedAiAssistant(
     language: lang,
     providerUsed,
     modelUsed,
+    tokenUsage: usage,
+    modelAttempts: Math.max(attemptsMade, 1),
     providerErrors,
     providersSkipped,
     passedSafetyGuardrail: finalPassed,

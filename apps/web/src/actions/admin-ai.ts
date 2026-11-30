@@ -28,3 +28,36 @@ export async function registerAssistantPrompt(): Promise<AdminResult> {
   logger.error("admin_register_prompt_failed", { code: error.code });
   return { ok: false, message: "Something went wrong. Nothing was registered.", at };
 }
+
+// PR-13: staff enter the provider's published price so the usage summary can estimate cost.
+// admin_set_ai_model_price checks ai.manage itself. Prices are append-only; a new entry replaces the old.
+export async function setAiModelPrice(_prev: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const at = Date.now();
+  const provider = String(form.get("provider") ?? "");
+  const model = String(form.get("model_id") ?? "").trim();
+  const rawIn = String(form.get("input_price") ?? "");
+  const rawOut = String(form.get("output_price") ?? "");
+  const input = Number(rawIn);
+  const output = Number(rawOut);
+  if (!["claude", "gemini", "openai"].includes(provider) || !model || model.length > 128) {
+    return { ok: false, message: "Choose a provider and enter the model id exactly as it appears in the usage table.", at };
+  }
+  if (rawIn === "" || rawOut === "" || !(input >= 0 && input <= 10000) || !(output >= 0 && output <= 10000)) {
+    return { ok: false, message: "Enter both prices in US dollars per million tokens.", at };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_ai_model_price", {
+    p_provider: provider,
+    p_model_id: model,
+    p_input_usd_per_million: input,
+    p_output_usd_per_million: output,
+  });
+  if (!error) {
+    refresh();
+    return { ok: true, message: `Saved the price for ${model}. Costs from now on use it.`, at };
+  }
+  if (error.code === "42501") return { ok: false, message: "You need the ai.manage permission (super admin) to set prices.", at };
+  if (error.code === "22023") return { ok: false, message: error.message, at };
+  logger.error("admin_set_ai_price_failed", { code: error.code });
+  return { ok: false, message: "Something went wrong. Nothing was saved.", at };
+}

@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiConfig } from "@/lib/ai-config";
 import { redactProviderError } from "@/lib/provider-error";
 import { recordAiAuditEvent } from "@/lib/ai-audit";
+import { recordAiUsage } from "@/lib/ai-usage";
 import { recordAssistantRecommendation } from "@/lib/fie-recommendations";
 import { resolveAssistantPromptVersionId } from "@/lib/ai-prompt-registry";
 import { classifyExecutionOutcome, firstConfiguredProvider } from "@/lib/ai-audit-outcome";
@@ -390,6 +391,16 @@ export async function POST(req: Request) {
         { status },
       );
     }
+
+    // PR-13: tokens used by this audited run (best effort; never blocks the answer).
+    await recordAiUsage({
+      traceId,
+      surface: "assistant",
+      provider: mapAuditProvider(result.providerUsed),
+      modelId: result.modelUsed || "rule-engine",
+      usage: result.tokenUsage ?? null,
+      attempts: result.modelAttempts ?? 1,
+    });
 
     // PR-8 (BP-2): the audited answer becomes a recommendation the farm can decide on.
     const recommendationId = await recordAssistantRecommendation({
