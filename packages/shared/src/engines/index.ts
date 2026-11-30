@@ -11,3 +11,4 @@ export * from './iot';
 export * from './offline-sync';
 export * from './farm-context';
 export * from './memory-rag';
+export * from './registry';

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { planSprayFromFarmerDose, type SprayPlan } from "@cultivanode/shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { planSprayFromFarmerDose, sprayPlanRunResult, type SprayPlan } from "@cultivanode/shared";
 import { forgetSprayDose, planSpray } from "@/actions/spray-planner";
 import { PageHeader } from "@/components/ds/page-header";
 import { Chip, Pill, Section, Split, Stack } from "@/components/live/kit";
@@ -56,6 +57,23 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
     }
   }
   const unit = plan?.doseSource?.unit ?? "L";
+
+  // Figures are shown only beside a recorded engine run whose outputs match them (RSN-AC-01).
+  const runId = /^[0-9a-f-]{36}$/i.test(get("run")) ? get("run") : "";
+  let runVerified = false;
+  if (plan && plan.doseStatus === "farmer_supplied" && runId) {
+    const { data: run } = await (supabase as unknown as SupabaseClient)
+      .from("fie_calculation_runs")
+      .select("id, engine_key, result_status, outputs")
+      .eq("id", runId)
+      .maybeSingle();
+    const expected = sprayPlanRunResult(plan).outputs as Record<string, unknown>;
+    const stored = (run?.outputs ?? {}) as Record<string, unknown>;
+    runVerified =
+      run?.engine_key === "spray_plan_farmer_dose" &&
+      run?.result_status === "ok" &&
+      Object.entries(expected).every(([k, v]) => String(stored[k] ?? null) === String(v ?? null));
+  }
 
   return (
     <Stack>
@@ -159,7 +177,12 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
               >
                 <div className="flex flex-col gap-space-sm">
                   <p className="text-body-md">{plan.message}</p>
-                  {plan.doseStatus === "farmer_supplied" && (
+                  {plan.doseStatus === "farmer_supplied" && !runVerified && (
+                    <p className="text-body-sm text-on-surface-variant">
+                      Press &quot;Work out the quantities&quot; to calculate and record this plan. Figures are shown only for a recorded calculation.
+                    </p>
+                  )}
+                  {plan.doseStatus === "farmer_supplied" && runVerified && (
                     <dl className="grid grid-cols-1 gap-x-space-lg gap-y-1 sm:grid-cols-2">
                       <dt className="text-on-surface-variant">Your dose</dt>
                       <dd>{plan.doseSource?.ratePerHa} {unit}/ha</dd>
@@ -175,6 +198,8 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
                       <dd>{plan.earliestSafeHarvestDate ?? "Not shown (no PHI entered)"}</dd>
                       <dt className="text-on-surface-variant">Stay out of the field for</dt>
                       <dd>{plan.reEntryIntervalHours != null ? `${plan.reEntryIntervalHours} hours` : "Not shown (no REI entered)"}</dd>
+                      <dt className="text-on-surface-variant">Calculation reference</dt>
+                      <dd className="font-mono text-body-sm">{runId.slice(0, 8)}</dd>
                     </dl>
                   )}
                   <ul className="list-disc pl-5 text-body-sm text-on-surface-variant">

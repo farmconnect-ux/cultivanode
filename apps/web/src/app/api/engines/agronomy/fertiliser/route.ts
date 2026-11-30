@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { evaluateFertiliserRecommendation, type SoilNutrientProfile } from "@cultivanode/shared";
+import { evaluateFertiliserRecommendation, fertiliserRunResult, type SoilNutrientProfile } from "@cultivanode/shared";
 import { authorizeFarmRequest, parseJsonBody, verifyFarmPlotAccess } from "@/lib/engines-api-helper";
+import { recordEngineRun } from "@/lib/fie-engine-runs";
 import { FertiliserSchema } from "@/lib/fertiliser-schema";
 
 /**
@@ -93,6 +94,38 @@ export async function POST(req: Request) {
     requestId: parsed.data.requestId,
   });
 
+  // Every run is recorded (RSN-AC-01). The fertiliser engine is provisional in the registry, so the
+  // database refuses an `ok` run from it; figures are only ever shown with a recorded run id.
+  const run = await recordEngineRun(
+    farmAuth.client,
+    "fertiliser_recommendation",
+    {
+      cropId: parsed.data.cropId,
+      targetYieldTonnesPerHa: parsed.data.targetYieldTonnesPerHa,
+      farmAreaHectares: parsed.data.farmAreaHectares,
+      zone: parsed.data.zone ?? null,
+      growthStage: parsed.data.growthStage ?? null,
+      farmId: verifiedFarmId,
+      plotId: verifiedPlotId ?? null,
+      soil: authoritativeSoil,
+    },
+    fertiliserRunResult(result),
+    { farmId: verifiedFarmId },
+  );
+
+  if (result.ok && !run) {
+    return NextResponse.json(
+      {
+        status: "insufficient_evidence",
+        reasonCode: "calculation_not_recorded",
+        error: "This calculation could not be recorded against an approved engine, so no figures are shown.",
+        missingRequirements: ["approved_engine_run"],
+        guidance: "Consult a qualified agronomist or extension officer.",
+      },
+      { status: 422 },
+    );
+  }
+
   if (!result.ok) {
     const httpStatus = result.status === "invalid_input" ? 400 : 422;
     return NextResponse.json(
@@ -102,6 +135,7 @@ export async function POST(req: Request) {
         error: result.message,
         missingRequirements: result.missingRequirements,
         guidance: result.guidance,
+        calculationRunId: run?.calculationRunId ?? null,
       },
       { status: httpStatus },
     );
@@ -113,5 +147,6 @@ export async function POST(req: Request) {
     protocol: result.protocol,
     assumptions: result.assumptions,
     missingInformation: result.missingInformation,
+    calculationRunId: run?.calculationRunId ?? null,
   });
 }

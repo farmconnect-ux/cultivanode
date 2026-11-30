@@ -1,10 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { findProhibitedProducts } from "@cultivanode/shared";
+import { findProhibitedProducts, planSprayFromFarmerDose, sprayPlanRunResult, sprayRefusalRunResult, type EngineRunResult, type FarmerSuppliedDose } from "@cultivanode/shared";
 import { defaultLocale, hasLocale, type Locale } from "@/i18n/config";
 import { createClient } from "@/lib/supabase/server";
-import { SPRAY_PRODUCTS, customProductKey, doseFromFields } from "@/lib/spray-planner";
+import { recordEngineRun } from "@/lib/fie-engine-runs";
+import { SPRAY_PRODUCTS, customProductKey, doseFromFields, doseFromRow, type SavedDoseRow } from "@/lib/spray-planner";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -61,17 +62,37 @@ export async function planSpray(formData: FormData): Promise<void> {
     });
     if (error) back(lang, { ...keep, error: error.code === "22023" ? error.message : "Could not save your dose." });
   }
+  let used: FarmerSuppliedDose | null = dose;
+  if (!used) {
+    const { data: saved } = await supabase
+      .from("farmer_product_doses")
+      .select("product_key, product_name, active_ingredient, rate_per_ha, rate_unit, spray_volume_l_per_ha, phi_days, rei_hours, updated_at")
+      .eq("product_key", key)
+      .maybeSingle();
+    used = doseFromRow(saved as SavedDoseRow | null);
+    if (!used) back(lang, { ...keep, error: "Enter the rate per hectare printed on your product label." });
+  }
+
+  // Record the deterministic run (RSN-AC-01): the page shows its reference beside the figures.
+  const inputs = { productKey: key, productName: name, activeIngredient: ingredient, areaHectares: area, applicationDate: app,
+    plannedHarvestDate: keep.harvest, knapsackTankLiters: tank, farmerDose: used };
+  let result: EngineRunResult;
+  try {
+    result = sprayPlanRunResult(planSprayFromFarmerDose({ productName: name, activeIngredient: ingredient, areaHectares: area,
+      applicationDate: app, plannedHarvestDate: keep.harvest, knapsackTankLiters: tank, farmerDose: used }));
+  } catch (e) {
+    result = sprayRefusalRunResult(e instanceof Error ? e.message : "");
+  }
+  const run = await recordEngineRun(supabase, "spray_plan_farmer_dose", inputs, result);
+  if (result.status === "ok" && !run) back(lang, { ...keep, error: "Could not record this calculation. Please try again." });
+
   if (dose && !remember) {
     // Not saved: carry it in the link so the plan is shown, nothing is stored.
-    back(lang, { ...keep, rate: dose.ratePerHa, unit: dose.unit, vol: dose.sprayVolumeLitersPerHa, phi: dose.phiDays, rei: dose.reiHours, plan: 1 });
+    back(lang, { ...keep, rate: dose.ratePerHa, unit: dose.unit, vol: dose.sprayVolumeLitersPerHa, phi: dose.phiDays, rei: dose.reiHours, plan: 1, run: run?.calculationRunId });
   }
-  if (!dose) {
-    const { data: saved } = await supabase.from("farmer_product_doses").select("product_key").eq("product_key", key).maybeSingle();
-    if (!saved) back(lang, { ...keep, error: "Enter the rate per hectare printed on your product label." });
-  }
-  await supabase.rpc("record_farmer_product_dose_use", { p_product_key: key, p_context: { area_ha: area, application_date: app } });
+  await supabase.rpc("record_farmer_product_dose_use", { p_product_key: key, p_context: { area_ha: area, application_date: app, calculation_run_id: run?.calculationRunId ?? null } });
   revalidatePath(`/${lang}/account/spray-planner`);
-  back(lang, { ...keep, plan: 1 });
+  back(lang, { ...keep, plan: 1, run: run?.calculationRunId });
 }
 
 export async function forgetSprayDose(formData: FormData): Promise<void> {
