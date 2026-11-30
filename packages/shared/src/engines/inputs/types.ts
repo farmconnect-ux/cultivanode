@@ -199,12 +199,27 @@ export interface ApprovedAgrochemical {
   isBannedInNigeria: boolean;
 }
 
+/** A dose the farmer read from their own product label. Never a CultivaNode recommendation. */
+export interface FarmerSuppliedDose {
+  ratePerHa: number;
+  unit: 'L' | 'kg';
+  sprayVolumeLitersPerHa?: number | null;
+  phiDays?: number | null;
+  reiHours?: number | null;
+}
+
 export interface SprayPlan {
   productName: string;
   activeIngredient: string;
   areaHectares: number;
-  /** No sourced, reviewed label protocol exists yet, so every quantity below is null. */
-  doseStatus: 'no_verified_dose';
+  /**
+   * 'no_verified_dose': no sourced protocol and no farmer dose, so every quantity below is null.
+   * 'farmer_supplied': quantities come from the rate the farmer entered from their own label.
+   */
+  doseStatus: 'no_verified_dose' | 'farmer_supplied';
+  /** True when the app should ask the farmer for the rate on their product label. */
+  needsFarmerDose: boolean;
+  doseSource: { kind: 'farmer_supplied'; ratePerHa: number; unit: 'L' | 'kg' } | null;
   message: string;
   totalChemicalRequiredLitersOrKg: number | null;
   totalWaterVolumeLiters: number | null;

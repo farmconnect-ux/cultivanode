@@ -7218,6 +7218,81 @@ export type Database = {
           },
         ]
       }
+      farmer_product_dose_events: {
+        Row: {
+          action: string
+          context: Json
+          created_at: string
+          dose: Json
+          id: string
+          product_key: string
+          profile_id: string
+        }
+        Insert: {
+          action: string
+          context?: Json
+          created_at?: string
+          dose?: Json
+          id?: string
+          product_key: string
+          profile_id: string
+        }
+        Update: {
+          action?: string
+          context?: Json
+          created_at?: string
+          dose?: Json
+          id?: string
+          product_key?: string
+          profile_id?: string
+        }
+        Relationships: []
+      }
+      farmer_product_doses: {
+        Row: {
+          active_ingredient: string | null
+          created_at: string
+          phi_days: number | null
+          product_key: string
+          product_name: string
+          profile_id: string
+          rate_per_ha: number
+          rate_unit: string
+          rei_hours: number | null
+          source: string
+          spray_volume_l_per_ha: number | null
+          updated_at: string
+        }
+        Insert: {
+          active_ingredient?: string | null
+          created_at?: string
+          phi_days?: number | null
+          product_key: string
+          product_name: string
+          profile_id: string
+          rate_per_ha: number
+          rate_unit: string
+          rei_hours?: number | null
+          source?: string
+          spray_volume_l_per_ha?: number | null
+          updated_at?: string
+        }
+        Update: {
+          active_ingredient?: string | null
+          created_at?: string
+          phi_days?: number | null
+          product_key?: string
+          product_name?: string
+          profile_id?: string
+          rate_per_ha?: number
+          rate_unit?: string
+          rei_hours?: number | null
+          source?: string
+          spray_volume_l_per_ha?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           farm_alert_email: boolean
@@ -9024,6 +9099,27 @@ export type Database = {
       }
       respond_to_intelligence_event: {
         Args: { p_event_id: string; p_response: string }
+        Returns: undefined
+      }
+      clear_farmer_product_dose: {
+        Args: { p_product_key: string }
+        Returns: undefined
+      }
+      record_farmer_product_dose_use: {
+        Args: { p_context?: Json; p_product_key: string }
+        Returns: undefined
+      }
+      set_farmer_product_dose: {
+        Args: {
+          p_active_ingredient: string
+          p_phi_days?: number
+          p_product_key: string
+          p_product_name: string
+          p_rate_per_ha: number
+          p_rate_unit: string
+          p_rei_hours?: number
+          p_spray_volume_l_per_ha?: number
+        }
         Returns: undefined
       }
       set_alert_quiet_hours: {

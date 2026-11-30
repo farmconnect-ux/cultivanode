@@ -5,7 +5,7 @@ import {
   makeTestApprovedProtocolFixture,
   makeTestVerifiedLabReport,
 } from './__testing__/approved-protocol-test-harness';
-import { generateSprayPlan } from './spray-planner';
+import { generateSprayPlan, planSprayFromFarmerDose } from './spray-planner';
 import { evaluateCropWeatherHazards } from './weather-alerts';
 import { FarmInventoryLedger } from './inventory';
 import { computeFarmGrossMargin } from './farm-books';
@@ -122,6 +122,47 @@ describe('Spray Planner Engine', () => {
     expect(plan.preHarvestIntervalDays).toBeNull();
     expect(plan.earliestSafeHarvestDate).toBeNull();
     expect(plan.safetyWarnings.join(' ')).not.toMatch(/\d/);
+    expect(plan.needsFarmerDose).toBe(true);
+  });
+
+  it('calculates from the farmer\'s own label dose and labels it as theirs, never the registry rate', () => {
+    const plan = generateSprayPlan('mancozeb-80wp', 2.0, '2026-05-01', '2026-05-05', 16, {
+      ratePerHa: 1.5, unit: 'kg', sprayVolumeLitersPerHa: 400, phiDays: 14, reiHours: 48,
+    });
+    expect(plan.doseStatus).toBe('farmer_supplied');
+    expect(plan.doseSource).toEqual({ kind: 'farmer_supplied', ratePerHa: 1.5, unit: 'kg' });
+    expect(plan.message).toMatch(/not a CultivaNode recommendation/);
+    expect(plan.totalChemicalRequiredLitersOrKg).toBe(3);
+    expect(plan.totalWaterVolumeLiters).toBe(800);
+    expect(plan.knapsackTanksCount).toBe(50);
+    expect(plan.dosePerTankMlOrGrams).toBe(60);
+    expect(plan.earliestSafeHarvestDate).toBe('2026-05-15');
+    expect(plan.reEntryIntervalHours).toBe(48);
+    expect(plan.safetyWarnings[0]).toMatch(/before the end of the Pre-Harvest Interval/);
+  });
+
+  it('shows only what the farmer entered: no tank dose without a water volume, no harvest date without a PHI', () => {
+    const plan = planSprayFromFarmerDose({
+      productName: 'My local fungicide', areaHectares: 1, applicationDate: '2026-05-01', farmerDose: { ratePerHa: 2, unit: 'L' },
+    });
+    expect(plan.totalChemicalRequiredLitersOrKg).toBe(2);
+    expect(plan.dosePerTankMlOrGrams).toBeNull();
+    expect(plan.earliestSafeHarvestDate).toBeNull();
+  });
+
+  it('refuses a prohibited product even with a farmer dose, by brand too', () => {
+    const dose = { ratePerHa: 2, unit: 'L' as const };
+    expect(() => generateSprayPlan('atrazine-500sc', 1, '2026-05-01', '2026-09-01', 16, dose)).toThrow('BANNED');
+    expect(() => planSprayFromFarmerDose({ productName: 'Gramoxone', areaHectares: 1, applicationDate: '2026-05-01', farmerDose: dose }))
+      .toThrow(/even with your own dose/);
+    expect(() => planSprayFromFarmerDose({ productName: 'Furadan 3G', areaHectares: 1, applicationDate: '2026-05-01', farmerDose: dose }))
+      .toThrow(/even with your own dose/);
+  });
+
+  it('ignores an invalid farmer dose and asks again', () => {
+    const plan = generateSprayPlan('mancozeb-80wp', 1, '2026-05-01', '2026-08-15', 16, { ratePerHa: 0, unit: 'kg' });
+    expect(plan.doseStatus).toBe('no_verified_dose');
+    expect(plan.needsFarmerDose).toBe(true);
   });
 
   it('refuses atrazine, prohibited in Nigeria from 1 January 2025', () => {

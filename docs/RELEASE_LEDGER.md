@@ -15,7 +15,7 @@ This is the canonical release-status record. A feature is not release-ready just
 
 | Item | Production | Staging | Note |
 |---|---|---|---|
-| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261130000300`. |
+| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261130000400`. |
 | Edge Functions | **8**: `agent-onboard`, `farm-weather-worker`, `integration-test`, `send-email`, `send-notifications`, `send-sms`, `verify-identity`, `weather` | 8/8 on 28 Nov | |
 | Cron jobs | `cultivanode-farm-monitors` (05:00 UTC), `cultivanode-wake-weather-worker` (04:30 UTC), `cultivanode-wake-email-worker` (every 15 min), `cultivanode-wake-sms-worker` (every min), `cultivanode-expire-bookings` (every 5 min), `cultivanode-autoconfirm-bookings` (every 15 min) | | All through the scheduler wrapper. |
 | Feature flags ON | `module_farm_map`, `module_fleet`, `module_harvest`, `module_livestock` | | |
@@ -48,7 +48,8 @@ This is the canonical release-status record. A feature is not release-ready just
 | PR-8 (blueprint BP-2) | Recommendation record: every audited answer stored as a farm-visible recommendation with provenance copied from its audit row; accept / reject / modify with reason; farmer-reported outcomes; answer feedback decides the matching recommendation | `20261130000000` (applied to Prod on merge of #46). |
 | PR-9 (Engine 5 feed) | Intelligence feed: web `/account/intelligence` with open alerts and advice to decide, a detail page with evidence, missing facts, provenance and history, and an outcome dialog; mobile home screen lists open recommendations with accept and reject | None. |
 | Safety sign-off (#49) | Product safety register (paraquat/Gramoxone, atrazine, carbofuran/Furadan/Curaterr/Carbodan and others) blocked by ingredient and brand; fall armyworm two-level recognition; no herbicide named per crop without a verified label; label-only safety notices without rates; illustrative yield labels; spray planner returns "no verified dose" | `20261130000100` (applied to Prod on merge of #49). |
-| PR-10 (Engine 6 monitors) | Quiet hours (Lagos time, default 21:00–06:00) hold non-urgent alerts and release them hourly; system audit row per monitor run; five new monitors: harvest window, budget overrun, machinery maintenance due, labour shortfall, livestock feed running out | `20261130000200` (applies on merge). |
+| PR-10 (Engine 6 monitors) | Quiet hours (Lagos time, default 21:00–06:00) hold non-urgent alerts and release them hourly; system audit row per monitor run; five new monitors: harvest window, budget overrun, machinery maintenance due, labour shortfall, livestock feed running out | `20261130000200` (applied to Prod on merge of #50). |
+| Farmer-supplied spray dose | Spray planner asks for the rate on the farmer's own label when no sourced dose exists, saves it per farmer and product, reuses it, and labels the result as the farmer's own; every set, change, clear and use is audited; prohibited products refused even with a farmer dose. Web page `/account/spray-planner` | `20261130000300` (applies on merge). |
 
 ## Journey ledger
 

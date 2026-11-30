@@ -2,7 +2,7 @@ import type { CancellationRequest, CancellationOutcome } from '../cancellation-d
 import type { DisputeArbitrationInput, DisputeArbitrationOutcome } from '../cancellation-disputes/types';
 import type { GenerateScheduleParams } from '../agronomy/schedule-generator';
 import type { PlantingSchedule } from '../agronomy/types';
-import type { SoilNutrientProfile, FertiliserRecommendation, SprayPlan, CropWeatherAlert, WeatherDayForecast } from '../inputs/types';
+import type { SoilNutrientProfile, FertiliserRecommendation, SprayPlan, FarmerSuppliedDose, CropWeatherAlert, WeatherDayForecast } from '../inputs/types';
 import type { FarmerContext, GroundedPrompt, GuardrailCheckResult } from '../ai-assistant/types';
 import type { AppLanguage } from '../../roles';
 
@@ -99,7 +99,8 @@ export class CultivaNodeEnginesClient {
     areaHectares: number,
     applicationDate: string,
     plannedHarvestDate: string,
-    knapsackTankLiters = 16
+    knapsackTankLiters = 16,
+    farmerDose: FarmerSuppliedDose | null = null
   ): Promise<SprayPlan> {
     if (this.config.mode === 'http') {
       return this.fetchHttp<SprayPlan>('/api/engines/agronomy/spray', {
@@ -108,9 +109,10 @@ export class CultivaNodeEnginesClient {
         applicationDate,
         plannedHarvestDate,
         knapsackTankLiters,
+        ...(farmerDose ? { farmerDose } : {}),
       });
     }
-    return generateSprayPlan(chemicalId, areaHectares, applicationDate, plannedHarvestDate, knapsackTankLiters);
+    return generateSprayPlan(chemicalId, areaHectares, applicationDate, plannedHarvestDate, knapsackTankLiters, farmerDose);
   }
 
   // Weather Hazards Engine

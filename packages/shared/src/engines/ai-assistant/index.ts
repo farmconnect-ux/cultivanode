@@ -30,3 +30,4 @@ export * from './grounding';
 export * from './prompt-builder';
 export * from './llm-adapter';
 export * from './subject-ambiguity';
+export { findProhibitedProducts, prohibitionReason, PRODUCT_SAFETY_REGISTER } from './product-safety-register';
