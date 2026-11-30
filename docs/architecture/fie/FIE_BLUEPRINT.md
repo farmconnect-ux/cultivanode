@@ -488,6 +488,8 @@ Known follow-ups from PR #23 review (not fixed): memory "delete" is soft and kee
 - **Level 3 Execute with approval:** a named user with the required permission approves each action.
 - **Level 4 Controlled autonomy:** only actions on the allowlist, within per-farm spending and frequency limits, with notification after the fact and undo where possible.
 
+**Drafts from farm alerts (PR-16, `20261130000700`).** Four monitors (machinery maintenance due, harvest window approaching, stock at or below the reorder level, livestock feed running out) also draft a non-chemical farm task when they raise an alert. The draft is `proposed_via = 'system'` with no proposer, goes through the same task validator (no spraying, fertiliser or prohibited-product text), keeps one open draft per title, and is never carried out by a Level 4 policy alone: a database trigger refuses an execution of a system draft without a named approver.
+
 **Data ownership.** Proposed `fie_autonomy_policies`, `fie_action_proposals`, `fie_action_executions`.
 
 **Current implementation.** **PARTIAL (PR-11, migration `20261130000400`).** `fie_action_types`, `fie_autonomy_policies` (+ append-only changes), `fie_action_proposals` and append-only `fie_action_executions`; RPCs `propose_fie_action`, `approve_fie_action`, `reject_fie_action`, `undo_fie_action`, `set_fie_autonomy_policy`, callable only by a signed-in person (no service-role or model path). Only `create_farm_task` (non-chemical) executes. `AIMarketplaceService.proposeDraftListing` exists but is unused. Payment boundary: during the pilot no money moves through the platform for hire (both sides mark paid), so procurement and hire actions must respect that boundary until escrow is in place.

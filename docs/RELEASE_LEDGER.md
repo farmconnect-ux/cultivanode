@@ -15,7 +15,7 @@ This is the canonical release-status record. A feature is not release-ready just
 
 | Item | Production | Staging | Note |
 |---|---|---|---|
-| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261130000700`. |
+| Migrations | **99**, latest `20261129000200_lfc_weather_read` | Matched Production on 28 Nov (98/98 then) | `20261129000300_memory_followups` (PR #40) applies on merge. New migrations must be versioned ≥ `20261130000800`. |
 | Edge Functions | **8**: `agent-onboard`, `farm-weather-worker`, `integration-test`, `send-email`, `send-notifications`, `send-sms`, `verify-identity`, `weather` | 8/8 on 28 Nov | |
 | Cron jobs | `cultivanode-farm-monitors` (05:00 UTC), `cultivanode-wake-weather-worker` (04:30 UTC), `cultivanode-wake-email-worker` (every 15 min), `cultivanode-wake-sms-worker` (every min), `cultivanode-expire-bookings` (every 5 min), `cultivanode-autoconfirm-bookings` (every 15 min) | | All through the scheduler wrapper. |
 | Feature flags ON | `module_farm_map`, `module_fleet`, `module_harvest`, `module_livestock` | | |
@@ -55,6 +55,7 @@ This is the canonical release-status record. A feature is not release-ready just
 | PR-13 (token and cost metering) | Each audited assistant answer records the tokens the answering model reported (Claude, Gemini, OpenAI) and how many model calls it took, keyed by trace id, with no actor or farm id. Staff with ai.manage enter each model's price (nothing seeded); the AI governance page shows runs, tokens and estimated cost by model using the price in force at the time. | `20261130000600` (applies on merge). |
 | PR-14 (offline feed, phone) | The phone keeps the last open recommendations and farm alerts per farm and shows them with no signal, marked with when they were saved (expired ones left out). Accepting, rejecting or answering an alert offline is queued and sent through the same RPCs on sync, which check the current state again; a stale one is dropped. | None (app only). |
 | PR-15 (restock list, supplier score) | The inventory page shows a draft restock list: items at or below the reorder level the farmer set, how much brings each back to that level, the cost at the farmer's own last price, and a marketplace search link. Nothing is ordered. The shared supplier ranking now scores price against the other offers in the same unit instead of a fixed 20 points; it is still not called by the apps. | None (app only). |
+| PR-16 (drafts from farm alerts) | Machinery maintenance, harvest window, low stock and livestock feed alerts each draft a non-chemical farm task in "Actions waiting for approval", labelled as drafted from an alert. A draft always needs a named person to approve it, even at Level 4; at Level 2 it stays a draft. | `20261130000700` (applies on merge). |
 
 ## Journey ledger
 
