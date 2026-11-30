@@ -52,13 +52,13 @@ const GUIDES: GuideItem[] = [
     author: "CultivaNode field guide · Draft",
     badge: "General guide (draft)",
     badgeColor: "text-secondary",
-    description: "Mechanical ridge formation vs flat planting, selective pre-emergence herbicide calibration, and optimal 10–12 month harvest timing targeting 28% dry matter industrial starch extraction.",
+    description: "Mechanical ridge formation vs flat planting, non-chemical weed management (timely weeding, intercropping and mulching), and optimal 10–12 month harvest timing targeting 28% dry matter industrial starch extraction.",
     statLabel: "Extract Target",
     statValue: "28% Starch",
     pages: "Text guide",
     image: "/images/screens/59a5fa59c6f0.webp",
     alt: "Industrial cassava stem cuttings and ridge mounds",
-    fullContent: "TME-419 CASSAVA PROPAGATION & WEED SUPPRESSION\nGeneral guide for the savanna zone\n\n1. Stem Selection: Hardwood stems, 20-25cm long with 5-7 viable nodes.\n2. Ridge Spacing: 1m x 1m ridges (10,000 stands/Ha).\n3. Weed Management: Pre-emergence Atrazine 500 SC within 24h of planting.\n4. Target Harvest: 10-12 months for 28% dry matter starch yield.",
+    fullContent: "TME-419 CASSAVA PROPAGATION & WEED SUPPRESSION\nGeneral guide for the savanna zone\n\n1. Stem Selection: Hardwood stems, 20-25cm long with 5-7 viable nodes.\n2. Ridge Spacing: 1m x 1m ridges (10,000 stands/Ha).\n3. Weed Management: Good land preparation, timely manual or mechanical weeding, intercropping where suitable and mulching. No herbicide is named for cassava until a current Nigerian product label specifically supports it.\n4. Target Harvest: 10-12 months for 28% dry matter starch yield.",
   },
   {
     id: "g3",
@@ -94,7 +94,7 @@ const GUIDES: GuideItem[] = [
 
 const EARLY_SEASON_PHENOLOGY = [
   { crop: "Grain Maize (White)", variety: "SAMMAZ-15 / 16 (Drought Tolerant)", window: "Mar 15 – Apr 10", rate: "20 – 25 kg / Ha", ops: "NPK: 10-14 DAP · Urea: 30 DAP", yield: "4.8 – 6.0 MT/Ha" },
-  { crop: "Industrial Cassava", variety: "TME-419 / TMS 0505", window: "Apr 01 – Jun 15", rate: "50–60 Bundles (1m stakes)", ops: "Pre-emergence herbicide 24h post", yield: "25 – 35 MT/Ha" },
+  { crop: "Industrial Cassava", variety: "TME-419 / TMS 0505", window: "Apr 01 – Jun 15", rate: "50–60 Bundles (1m stakes)", ops: "Timely weeding and mulching", yield: "25 – 35 MT/Ha" },
   { crop: "Lowland Rice", variety: "FARO-44 (Sipi) / FARO-52", window: "May 01 – Jun 20", rate: "60 – 80 kg (Broadcast/Drill)", ops: "Water leveling + Basal NPK at 14 DAP", yield: "4.0 – 5.5 MT/Ha" },
   { crop: "Soybean", variety: "TGX 1448-2E / TGX 1835-10E", window: "Jun 15 – Jul 10", rate: "50 – 60 kg / Ha", ops: "Rhizobium inoculation + SSP fertilizer", yield: "1.8 – 2.5 MT/Ha" },
   { crop: "Cowpea / Brown Beans", variety: "IT99K-573-1-1 (Early Maturity)", window: "Jul 01 – Jul 25", rate: "25 – 30 kg / Ha", ops: "Pod borer IPM spray at flowering", yield: "1.2 – 1.8 MT/Ha" },
@@ -635,7 +635,7 @@ export function AgronomyLibrary({ lang }: ScreenProps) {
                   <button
                     onClick={() => {
                       downloadFile(
-                        "SOUTH-WEST AGROCHEMICAL SAFETY & WAITING TIMES CHART\nGeneral guide only. Always read and follow the label on your product.\n\n1. Mancozeb 80 WP: Class III (Caution) - PHI: 7 Days - PPE: Gloves & Face Mask\n2. Emamectin Benzoate: Class II (Warning) - PHI: 14 Days - PPE: Respirator Level 3\n3. Atrazine 500 SC: Class III (Caution) - Pre-emergence Only - REI: 48 Hours\n4. Lambda-cyhalothrin: Class II (Warning) - PHI: 21 Days - Spray at dusk\n",
+                        "SOUTH-WEST AGROCHEMICAL SAFETY & WAITING TIMES CHART\nGeneral guide only. Always read and follow the label on your product.\n\n1. Mancozeb 80 WP: Class III (Caution) - PHI: 7 Days - PPE: Gloves & Face Mask\n2. Emamectin Benzoate: Class II (Warning) - PHI: 14 Days - PPE: Respirator Level 3\n3. Atrazine: PROHIBITED in Nigeria by NAFDAC from 1 January 2025 - do not buy or use\n4. Lambda-cyhalothrin: Class II (Warning) - PHI: 21 Days - Spray at dusk\n",
                         "South-West-Agrochemical-Safety-Chart.txt",
                         "text/plain"
                       );

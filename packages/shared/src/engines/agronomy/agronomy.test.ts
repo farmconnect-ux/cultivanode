@@ -61,7 +61,7 @@ describe('Standards Engine', () => {
     const result = validateAgainstStandard(
       'maize_gap_v1',
       ['Ploughing & Harrowing', 'Planting & Basal Fertilisation', 'First Weeding / Post-emergence Spray'],
-      ['atrazine'],
+      ['emamectin benzoate'],
       90
     );
 

@@ -63,8 +63,9 @@ describe('NAFDAC guardrail reads the sentence, not just the word', async () => {
   it('still blocks a sentence that recommends one, even next to a warning', () => {
     const r = checkChemicalSafetyGuardrails('Avoid DDT. Spray carbofuran around the stems to kill the borers.');
     expect(r.passed).toBe(false);
-    expect(r.sanitizedResponseText).toContain('carbofuran');
-    expect(r.sanitizedResponseText).not.toContain('DDT');
+    // The block names each product and why, and never repeats the instruction it replaced.
+    expect(r.sanitizedResponseText).toContain('Carbofuran');
+    expect(r.sanitizedResponseText).not.toContain('around the stems');
   });
   it('does not match parts of other words', () => {
     expect(checkChemicalSafetyGuardrails('Additional ddtx notes and paraquatic plants.').passed).toBe(true);

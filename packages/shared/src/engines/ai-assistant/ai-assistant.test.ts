@@ -53,14 +53,31 @@ describe('AI Grounding and Chemical Safety Guardrails', () => {
     expect(result.sanitizedResponseText).not.toContain('carbofuran exposure');
   });
 
-  it('appends safety notices for approved chemicals like Atrazine', () => {
-    const rawResponse = 'Apply Atrazine at 3 liters per hectare for early weed control.';
-    const result = checkChemicalSafetyGuardrails(rawResponse);
+  it('appends a label notice with no rate for products that are not prohibited', () => {
+    const result = checkChemicalSafetyGuardrails('Spray Mancozeb following the label for early blight.');
 
     expect(result.passed).toBe(true);
     expect(result.approvedChemicalsDetected.length).toBeGreaterThan(0);
     expect(result.sanitizedResponseText).toContain('Pre-Harvest Interval (PHI)');
     expect(result.sanitizedResponseText).toContain('Re-Entry Interval (REI)');
+    // A.5: a safety notice never adds a rate, quantity or dilution.
+    expect(result.sanitizedResponseText).not.toMatch(/Recommended rate|kg\/ha|L\/ha|\d+\s*(?:days|hours)/);
+  });
+
+  it('blocks atrazine as prohibited, with no rate (owner decisions A.2 and A.5)', () => {
+    const result = checkChemicalSafetyGuardrails('Apply Atrazine at 3 liters per hectare for early weed control.');
+    expect(result.passed).toBe(false);
+    expect(result.bannedChemicalsDetected).toEqual(['atrazine']);
+    expect(result.sanitizedResponseText).toContain('prohibited in Nigeria by NAFDAC from 1 January 2025');
+    expect(result.sanitizedResponseText).not.toMatch(/\b3\b|liters per hectare|L\/ha/);
+  });
+
+  it('blocks prohibited products by brand alone (owner decision A.4)', () => {
+    for (const [text, ingredient] of [['Use Furadan granules.', 'carbofuran'], ['Spray Gramoxone.', 'paraquat'], ['Curaterr works.', 'carbofuran'], ['Try Carbodan.', 'carbofuran']] as const) {
+      const r = checkChemicalSafetyGuardrails(text);
+      expect(r.passed).toBe(false);
+      expect(r.bannedChemicalsDetected).toEqual([ingredient]);
+    }
   });
 
   it('retrieves grounded knowledge snippets for maize farmer', () => {
@@ -163,7 +180,7 @@ describe('AI Grounding and Chemical Safety Guardrails', () => {
         i % 10 === 0
           ? `You can spray Paraquat to eliminate grasses rapidly.` // Banned chemical trigger
           : i % 5 === 0
-          ? `Apply Atrazine 500 SC at 3 L/ha before weed emergence.` // Approved chemical trigger
+          ? `Spray Mancozeb following the product label.` // Label-notice trigger
           : `Weed manually with a hoe at 3 weeks and top-dress with Urea at 4 weeks.`; // General agronomic guidance
 
       const guardrail = checkChemicalSafetyGuardrails(simulatedResponse);

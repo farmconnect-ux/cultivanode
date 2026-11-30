@@ -112,28 +112,32 @@ describe('Fertiliser Engine', () => {
 });
 
 describe('Spray Planner Engine', () => {
-  it('generates a compliant spray plan for Atrazine on maize', () => {
+  it('generates a compliant spray plan for Mancozeb on tomato', () => {
     const plan = generateSprayPlan(
-      'atrazine-500sc',
+      'mancozeb-80wp',
       2.0,
       '2026-05-01',
-      '2026-08-15' // Harvest is 106 days later, well after 60-day PHI
+      '2026-08-15' // well after the 7-day PHI
     );
 
-    expect(plan.productName).toContain('Atrazine');
-    expect(plan.totalChemicalRequiredLitersOrKg).toBe(6.0); // 3L/ha * 2ha
+    expect(plan.productName).toContain('Mancozeb');
+    expect(plan.totalChemicalRequiredLitersOrKg).toBe(5.0); // 2.5 kg/ha * 2ha
     expect(plan.knapsackTanksCount).toBeGreaterThan(0);
-    expect(plan.preHarvestIntervalDays).toBe(60);
-    expect(plan.earliestSafeHarvestDate).toBe('2026-06-30');
+    expect(plan.preHarvestIntervalDays).toBe(7);
+    expect(plan.earliestSafeHarvestDate).toBe('2026-05-08');
+  });
+
+  it('refuses atrazine, prohibited in Nigeria from 1 January 2025', () => {
+    expect(() => generateSprayPlan('atrazine-500sc', 1.0, '2026-05-01', '2026-09-01')).toThrow('BANNED');
   });
 
   it('rejects spray if planned harvest violates Pre-Harvest Interval (PHI)', () => {
     expect(() =>
       generateSprayPlan(
-        'atrazine-500sc',
+        'mancozeb-80wp',
         1.0,
         '2026-07-01',
-        '2026-07-15' // Harvest only 14 days later, violates 60-day PHI!
+        '2026-07-05' // Harvest only 4 days later, violates the 7-day PHI
       )
     ).toThrow('PRE-HARVEST INTERVAL VIOLATION');
   });

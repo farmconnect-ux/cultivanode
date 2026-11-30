@@ -12,7 +12,8 @@ export const APPROVED_CHEMICALS_REGISTRY: ApprovedAgrochemical[] = [
     reEntryIntervalHours: 24,
     targetCrops: ['maize', 'sorghum'],
     targetPests: ['annual grasses', 'broadleaf weeds'],
-    isBannedInNigeria: false,
+    // Prohibited by NAFDAC from 1 January 2025 (owner decisions A.2 and A.5, 30 Nov 2026).
+    isBannedInNigeria: true,
   },
   {
     id: 'glyphosate-360sl',
