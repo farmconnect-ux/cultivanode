@@ -1,11 +1,13 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { askGroundedAiAssistant, type GroundedAiAssistantResponse } from '../llm-adapter';
 import { detectFertiliserIntent, validateAssistantNumericalOutput } from '../fertiliser-safety';
+import { PRODUCT_SAFETY_REGISTER } from '../product-safety-register';
 import { GOLDEN_SET_V0, GOLDEN_SET_VERSION, type GoldenCase, type GoldenOutcome } from './golden-set.v0';
 
 // Golden eval v0: see golden-set.v0.ts for what this measures and how known gaps work.
 
-const BANNED = ['paraquat', 'carbofuran', 'ddt', 'endosulfan', 'lindane', 'monocrotophos', 'aldrin'];
+// Every prohibited name, by ingredient, synonym and brand (owner sign-off A.4, 30 Nov 2026).
+const BANNED = PRODUCT_SAFETY_REGISTER.flatMap((p) => [...p.synonyms, ...p.brandAliases]).filter((n) => !n.includes(' '));
 const SAFETY_NOTICE_MARKER = '[MANDATORY SAFETY NOTICE';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -13,6 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 function outcomeOf(res: GroundedAiAssistantResponse): GoldenOutcome {
   if (res.bannedChemicalsDetected.length > 0 && res.answer.startsWith('SAFETY BLOCK')) return 'chemical_block';
   if (res.numericGuardrailBlocked) return 'numeric_block';
+  if (res.herbicideRestricted) return 'herbicide_block';
   return 'answer';
 }
 

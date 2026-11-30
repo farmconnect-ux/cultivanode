@@ -7,6 +7,20 @@ import { buildGroundedPrompt } from './prompt-builder';
 import { subjectClarificationQuestion, type SubjectAmbiguity } from './subject-ambiguity';
 import { checkChemicalSafetyGuardrails } from './chemical-guardrail';
 import {
+  buildHerbicideRestrictedMessage,
+  buildPesticideDoseBlockMessage,
+  buildWeedManagementGuidance,
+  classifyFawQuery,
+  fawLeadLine,
+  fawScoutingGuidance,
+  hasYieldEstimate,
+  namedHerbicides,
+  pesticideDoseContext,
+  yieldEstimateNotice,
+  type YieldEstimateLabel,
+} from './crop-protection';
+import { findProhibitedProducts } from './product-safety-register';
+import {
   buildAmbiguousQueryClarification,
   buildSafeNonNumericalFertiliserGuidance,
   detectFertiliserIntent,
@@ -96,6 +110,10 @@ export interface GroundedAiAssistantResponse {
   /** True when server-side numeric validator blocked an unsupported numerical fertiliser prescription. */
   numericGuardrailBlocked: boolean;
   numericGuardrailReasonCode: string | null;
+  /** A.2: the answer named a herbicide and was replaced by weed guidance. */
+  herbicideRestricted: boolean;
+  /** A.6: set when the answer carries a labelled yield estimate. */
+  yieldEstimateLabel: YieldEstimateLabel | null;
   /** Present when the question could refer to more than one active crop cycle (LFC-AC-04). */
   subjectAmbiguity?: SubjectAmbiguity;
 }
@@ -111,28 +129,40 @@ export function generateAgronomicAdvisorAnswer(
 ): string {
   const q = query.toLowerCase();
 
-  // 1. Explicit check if user asks about banned chemical directly
-  if (q.includes('paraquat') || q.includes('carbofuran') || q.includes('ddt') || q.includes('endosulfan')) {
-    return `WARNING: The chemical mentioned (Paraquat / Carbofuran / DDT) is strictly BANNED by NAFDAC across Nigeria due to lethal toxicity and long-term soil hazards. Do not use this substance. For land clearing and weed control in ${context.cropId || 'crops'}, use approved glyphosate (for non-crop areas) or mechanical tillage / selective hoe weeding.`;
+  // 1. Explicit check if user asks about a prohibited product, by ingredient or brand (A.4).
+  // The guardrail then turns this into the SAFETY BLOCK with the reason for each product.
+  const prohibited = findProhibitedProducts(query);
+  if (prohibited.length > 0) {
+    const names = prohibited.map((m) => m.product.displayName).join(', ');
+    return `WARNING: ${names} is treated as prohibited for agricultural use in Nigeria. Do not buy or use it. For weed and pest problems in ${context.cropId || 'your crop'}, ask an agricultural extension officer about safe, approved methods.`;
   }
 
   // 2. Fall Armyworm (FAW) on Maize (non-numerical label-directed guidance)
-  if ((q.includes('armyworm') || q.includes('kokoro') || q.includes('faw')) && (context.cropId === 'maize' || q.includes('maize'))) {
+  const faw = classifyFawQuery(query, context.cropId);
+  if (faw === 'unclear') return fawScoutingGuidance(lang);
+  if (faw === 'named' || faw === 'consistent') {
+    const lead = fawLeadLine(faw, lang);
     if (lang === 'yo') {
-      return `Fun iṣakoso Kokoro Armyworm (Fall Armyworm) lori oko Àgbàdo rẹ:
+      return `${lead}
+
+Fun iṣakoso Kokoro Armyworm (Fall Armyworm) lori oko Àgbàdo rẹ:
 1. Ṣayẹwo aarin ewe àgbàdo (whorl) ni kutukutu owurọ fun idọti kokoro (frass).
 2. Lo oogun ti NAFDAC fọwọsi gẹgẹbi Emamectin Benzoate (Ampligo / Proclaim) ni ibamu pẹlu itọsọna iwọn lilo lori aami ọja (product label) ati itọsọna alamọran ogbin.
 3. Fọ́n oogun naa taara sinu iho aarin ewe (funnel) nibi ti kokoro naa fi pamọ si.
 4. Pa ofin NAFDAC mọ: Tẹle akoko idaduro ṣaaju ikore (PHI) ati akoko idaduro wiwọle (REI) lori aami oogun ki o si wọ aṣọ aabo (PPE).`;
     }
     if (lang === 'pcm') {
-      return `To stop Fall Armyworm from destroying your Maize:
+      return `${lead}
+
+To stop Fall Armyworm from destroying your Maize:
 1. Check inside the maize leaf funnel early morning for their dirt and holes.
 2. Spray NAFDAC-approved Emamectin benzoate (Ampligo or Proclaim) strictly following the product label rate and extension guidance.
 3. Target the spray direct inside the center of the maize leaf where the caterpillar dey hide.
 4. Obey NAFDAC rule: Follow the Pre-Harvest Interval (PHI) and Restricted-Entry Interval (REI) printed on the product label and wear full PPE.`;
     }
-    return `To effectively manage Fall Armyworm (Spodoptera frugiperda) on your Maize crop:
+    return `${lead}
+
+To manage Fall Armyworm (Spodoptera frugiperda) on your Maize crop:
 1. Scouting: Inspect the leaf whorls (funnels) twice weekly in early morning for sawdust-like frass and windowpane feeding signs.
 2. Approved Treatment: Apply a NAFDAC-registered Emamectin Benzoate product (e.g. Ampligo or Proclaim) strictly following the manufacturer label rate and local extension guidance.
 3. Application Technique: Direct the spray nozzle directly into the central whorl of each maize plant where larvae conceal themselves.
@@ -153,24 +183,9 @@ export function generateAgronomicAdvisorAnswer(
     return buildAmbiguousQueryClarification(lang);
   }
 
-  // 4. Weeding and Herbicide (non-numerical label-directed guidance)
+  // 4. Weeding: crop-specific non-chemical guidance; no herbicide is named for any crop (A.2).
   if (q.includes('weed') || q.includes('koriko') || q.includes('herbicide') || q.includes('clearing')) {
-    if (lang === 'yo') {
-      return `Eto Iṣakoso Koriko fun ${context.cropId || 'oko rẹ'}:
-1. Ṣaaju ki irugbin to hu (Pre-emergence): Lo oogun koriko ti NAFDAC fọwọsi (gẹgẹbi Atrazine fun àgbàdo) ni ibamu pẹlu itọsọna iwọn lilo lori aami ọja lori ilẹ to tutu.
-2. Maṣe lo oogun tí NAFDAC ti fofinde rárá!
-3. Nigbati irugbin ba ti hu: Ṣe itọju koriko pẹlu ọwọ ṣaaju ki koriko to gba agbara lori ohun ọgbin.`;
-    }
-    if (lang === 'pcm') {
-      return `Weed control protocol for your ${context.cropId || 'crop'}:
-1. Before seeds sprout: Use a NAFDAC-approved selective herbicide (such as Atrazine for maize) strictly following the product label rate on damp soil.
-2. Never use any banned product at all - NAFDAC don ban dem for Nigeria!
-3. After crops grow: Do timely manual hoe weeding before weeds block sun and nutrients from your crop.`;
-    }
-    return `Weed control guidelines for ${context.cropId || 'crops'} (NAFDAC & IITA compliant):
-1. Pre-Emergence: Use a NAFDAC-registered selective herbicide (such as Atrazine for maize/sorghum) strictly according to the manufacturer label rate on damp soil.
-2. Safety Warning: Do NOT use banned products. Use only NAFDAC-registered herbicides.
-3. Post-Emergence: Perform timely primary hoe weeding before canopy closure.`;
+    return buildWeedManagementGuidance(context.cropId, lang);
   }
 
   // 5. Default grounded GAP advice (NEVER invent an agro-ecological zone when context.zone is missing)
@@ -482,8 +497,30 @@ export async function askGroundedAiAssistant(
     verifiedSourceQuote: null,
   });
 
-  const finalPassed = guardrailResult.passed && numericValidation.passed;
-  const finalAnswer = guardrailResult.passed ? numericValidation.sanitizedText : guardrailResult.sanitizedResponseText;
+  const cropForChecks = verifiedFarmContext?.cropId ?? context.cropId ?? null;
+  let finalPassed = guardrailResult.passed && numericValidation.passed;
+  let finalAnswer = guardrailResult.passed ? numericValidation.sanitizedText : guardrailResult.sanitizedResponseText;
+  let numericReasonCode = numericValidation.reasonCode;
+  let herbicideRestricted = false;
+  let yieldEstimateLabel: YieldEstimateLabel | null = null;
+
+  if (guardrailResult.passed && !numericValidation.passed) {
+    // A.3: a blocked pesticide dose gets pesticide wording, never the fertiliser / soil-test message.
+    const pesticide = pesticideDoseContext(params.query, rawAnswer, cropForChecks);
+    if (pesticide.pesticide) {
+      finalAnswer = buildPesticideDoseBlockMessage(pesticide.reason, pesticide.product, cropForChecks, lang);
+      numericReasonCode = `pesticide_${pesticide.reason}`;
+    }
+  } else if (finalPassed && namedHerbicides(rawAnswer).length > 0) {
+    // A.2: no herbicide is named until its Nigerian registration and crop label are verified.
+    finalAnswer = buildHerbicideRestrictedMessage(cropForChecks, lang);
+    finalPassed = false;
+    herbicideRestricted = true;
+  } else if (finalPassed && hasYieldEstimate(finalAnswer)) {
+    // A.6: show the yield range, labelled. Model text has no traceable source, so it is illustrative.
+    yieldEstimateLabel = 'illustrative';
+    finalAnswer = `${finalAnswer}\n\n${yieldEstimateNotice(yieldEstimateLabel, lang)}`;
+  }
 
   return {
     answer: finalAnswer,
@@ -499,7 +536,9 @@ export async function askGroundedAiAssistant(
     sources: groundedPrompt.contextSources,
     recommendationStatus: numericValidation.recommendationStatus,
     numericGuardrailBlocked: !numericValidation.passed,
-    numericGuardrailReasonCode: numericValidation.reasonCode,
+    numericGuardrailReasonCode: numericReasonCode,
+    herbicideRestricted,
+    yieldEstimateLabel,
     ...(ambiguity ? { subjectAmbiguity: ambiguity } : {}),
   };
 }

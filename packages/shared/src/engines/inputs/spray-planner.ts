@@ -12,7 +12,8 @@ export const APPROVED_CHEMICALS_REGISTRY: ApprovedAgrochemical[] = [
     reEntryIntervalHours: 24,
     targetCrops: ['maize', 'sorghum'],
     targetPests: ['annual grasses', 'broadleaf weeds'],
-    isBannedInNigeria: false,
+    // Prohibited by NAFDAC from 1 January 2025 (owner decisions A.2 and A.5, 30 Nov 2026).
+    isBannedInNigeria: true,
   },
   {
     id: 'glyphosate-360sl',
@@ -68,16 +69,13 @@ export const APPROVED_CHEMICALS_REGISTRY: ApprovedAgrochemical[] = [
   },
 ];
 
-function addDays(dateStr: string, days: number): string {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  const d = new Date(Date.UTC(year!, month! - 1, day!));
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().split('T')[0]!;
-}
 
 /**
- * Plans a spray operation while enforcing chemical safety, knapsack dilution rates,
- * and Pre-Harvest Interval (PHI) compliance.
+ * Spray plan request check. Owner safety principle (30 Nov 2026): every numerical chemical
+ * recommendation needs an identifiable source, an applicable crop context and a documented review.
+ * The rates, spray volumes and PHI/REI values in the registry above have no such source, so the planner
+ * returns no dose, no quantities and no safe-harvest date: `doseStatus: 'no_verified_dose'`. It still
+ * refuses prohibited products. A dose comes back only when an approved, sourced label protocol exists.
  */
 export function generateSprayPlan(
   chemicalId: string,
@@ -94,39 +92,30 @@ export function generateSprayPlan(
   if (chemical.isBannedInNigeria) {
     throw new Error(`CRITICAL CHEMICAL SAFETY ERROR: ${chemical.brandName} is BANNED from agricultural use in Nigeria.`);
   }
-
-  const earliestSafeHarvestDate = addDays(applicationDate, chemical.preHarvestIntervalDays);
-  if (plannedHarvestDate < earliestSafeHarvestDate) {
-    throw new Error(
-      `PRE-HARVEST INTERVAL VIOLATION: Planned harvest (${plannedHarvestDate}) is before the safe harvest date (${earliestSafeHarvestDate}) following ${chemical.brandName} application. Risk of toxic residue!`
-    );
-  }
-
-  const totalChemicalRequired = Math.round(chemical.recommendedRateLitersOrKgPerHa * areaHectares * 100) / 100;
-  const totalWaterVolumeLiters = Math.round(chemical.sprayVolumeLitersPerHa * areaHectares);
-  const knapsackTanksCount = Math.ceil(totalWaterVolumeLiters / knapsackTankLiters);
-
-  // Dose per tank in ml or grams
-  const dosePerTank = Math.round(((totalChemicalRequired * 1000) / knapsackTanksCount) * 10) / 10;
-
-  const safetyWarnings: string[] = [
-    `Wear full PPE: nitrile gloves, protective eyewear, respirator mask, and rubber boots during mixing and spraying.`,
-    `Do not re-enter the treated plot for ${chemical.reEntryIntervalHours} hours (Re-Entry Interval: REI).`,
-    `Do not spray during high winds (>15 km/h) or within 4 hours of expected rainfall.`,
-    `Rinse knapsack sprayer 3 times away from water sources after completion.`,
-  ];
+  void applicationDate;
+  void plannedHarvestDate;
+  void knapsackTankLiters;
 
   return {
     productName: chemical.brandName,
     activeIngredient: chemical.activeIngredient,
     areaHectares,
-    totalChemicalRequiredLitersOrKg: totalChemicalRequired,
-    totalWaterVolumeLiters,
-    knapsackTanksCount,
-    dosePerTankMlOrGrams: dosePerTank,
-    preHarvestIntervalDays: chemical.preHarvestIntervalDays,
-    earliestSafeHarvestDate,
-    reEntryIntervalHours: chemical.reEntryIntervalHours,
-    safetyWarnings,
+    doseStatus: 'no_verified_dose',
+    message:
+      'CultivaNode has no verified label dose for this product. Check its current NAFDAC registration and approved label for your crop, ' +
+      'follow the label rate, Pre-Harvest Interval (PHI) and Re-Entry Interval (REI), and consult an agricultural extension officer before application.',
+    totalChemicalRequiredLitersOrKg: null,
+    totalWaterVolumeLiters: null,
+    knapsackTanksCount: null,
+    dosePerTankMlOrGrams: null,
+    preHarvestIntervalDays: null,
+    earliestSafeHarvestDate: null,
+    reEntryIntervalHours: null,
+    safetyWarnings: [
+      'Wear full PPE: nitrile gloves, protective eyewear, respirator mask, and rubber boots during mixing and spraying.',
+      'Follow the Re-Entry Interval (REI) and Pre-Harvest Interval (PHI) printed on the product label.',
+      'Do not spray in strong wind or when rain is expected soon.',
+      'Rinse the knapsack sprayer away from water sources after use.',
+    ],
   };
 }

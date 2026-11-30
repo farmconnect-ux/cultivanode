@@ -267,10 +267,18 @@ function normalizeProductToken(raw: string): string {
   return lower;
 }
 
-function isPurelyLegitimateNonPrescriptionClause(clause: string, unitKind: ParsedRateSnippet['unitKind']): boolean {
+// A yield stated without the word "yield" (owner decision A.6, 30 Nov 2026): "a good field gives about 2-3 t/ha".
+const TONNES_PER_AREA_RE = /\b(?:t|tonnes?|tons?|mt)\s*(?:\/|per\s+)\s*(?:ha|hectare|acre)\b/i;
+const YIELD_PHRASING_RE = /\b(?:gives?|giving|produces?|producing|expect(?:ed)?|gets?|can\s+reach|reaches|returns?|typical(?:ly)?|average)\b/i;
+const SOIL_AMENDMENT_RE = /\b(?:manure|compost|lime|limestone|fertili[sz]ers?|npk|urea|poultry|dung|mulch|biochar|gypsum)\b/i;
+
+function isPurelyLegitimateNonPrescriptionClause(clause: string, unitKind: ParsedRateSnippet['unitKind'], raw = ''): boolean {
   // Per-area application units with application verbs are NEVER exempt
   if (APPLICATION_ACTION_RE.test(clause)) {
     return false;
+  }
+  if (TONNES_PER_AREA_RE.test(raw) && YIELD_PHRASING_RE.test(clause) && !SOIL_AMENDMENT_RE.test(clause)) {
+    return true;
   }
   // Market price clauses (e.g. "Maize sells for ₦45,000 per bag" or "Cost is NGN 35,000")
   if (MARKET_PRICE_CLAUSE_RE.test(clause) && unitKind !== 'kg_per_ha') {
@@ -303,7 +311,7 @@ function extractApplicationRateSnippets(rawAnswer: string): ParsedRateSnippet[] 
           continue;
         }
 
-        if (isPurelyLegitimateNonPrescriptionClause(clause, unitKind)) {
+        if (isPurelyLegitimateNonPrescriptionClause(clause, unitKind, raw)) {
           continue;
         }
 

@@ -203,13 +203,16 @@ export interface SprayPlan {
   productName: string;
   activeIngredient: string;
   areaHectares: number;
-  totalChemicalRequiredLitersOrKg: number;
-  totalWaterVolumeLiters: number;
-  knapsackTanksCount: number; // assuming standard 16L knapsack
-  dosePerTankMlOrGrams: number;
-  preHarvestIntervalDays: number;
-  earliestSafeHarvestDate: string; // YYYY-MM-DD
-  reEntryIntervalHours: number;
+  /** No sourced, reviewed label protocol exists yet, so every quantity below is null. */
+  doseStatus: 'no_verified_dose';
+  message: string;
+  totalChemicalRequiredLitersOrKg: number | null;
+  totalWaterVolumeLiters: number | null;
+  knapsackTanksCount: number | null;
+  dosePerTankMlOrGrams: number | null;
+  preHarvestIntervalDays: number | null;
+  earliestSafeHarvestDate: string | null; // YYYY-MM-DD
+  reEntryIntervalHours: number | null;
   safetyWarnings: string[];
 }
 

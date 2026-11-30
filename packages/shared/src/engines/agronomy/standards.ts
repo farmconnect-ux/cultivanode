@@ -8,7 +8,7 @@ export const PUBLISHED_STANDARDS: Record<string, AgronomicStandard> = {
     version: 1,
     status: 'draft',
     mandatedOperations: ['Ploughing & Harrowing', 'Planting & Basal Fertilisation', 'First Weeding / Post-emergence Spray'],
-    restrictedChemicals: ['paraquat', 'carbofuran', 'ddt'],
+    restrictedChemicals: ['paraquat', 'carbofuran', 'ddt', 'atrazine'],
     maxFertiliserNitrogenKgPerHa: 120,
     approvedBy: 'Draft Reference (Pending Agronomist Sign-off)',
     approvedAt: 'Pending',
