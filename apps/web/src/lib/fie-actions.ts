@@ -25,7 +25,15 @@ export type ProposalRow = {
   farm_id: string;
   recommendation_id: string | null;
   action_type: string;
-  payload: { title?: string; description?: string | null; due_date?: string; priority?: string } | null;
+  payload: {
+    title?: string;
+    description?: string | null;
+    due_date?: string;
+    priority?: string;
+    /** Gap 3: lines of a draft replenishment list. */
+    items?: ReplenishmentLine[];
+    estimated_total_kobo?: number;
+  } | null;
   status: string;
   created_at: string;
   expires_at: string;
@@ -34,7 +42,21 @@ export type ProposalRow = {
   proposed_via?: "user" | "system";
 };
 
-export type ActionTypeRow = { action_type: string; label: string; risk_tier: string; ceiling_level: number; executable: boolean; note: string | null };
+/** One line of a draft replenishment list (gap 3), built in the database from the farmer's reorder levels. */
+export type ReplenishmentLine = {
+  inventory_id: string;
+  item_name: string;
+  unit: string;
+  on_hand: number;
+  reorder_at: number;
+  to_reorder_level: number;
+  estimated_cost_kobo: number | null;
+};
+
+/** Draft-only action types: shown and dismissed, never approved or carried out. */
+export const DRAFT_ONLY_ACTIONS = new Set(["prepare_replenishment_list"]);
+
+export type ActionTypeRow = { action_type: string; label: string; risk_tier: string; ceiling_level: number; executable: boolean; draftable?: boolean; note: string | null };
 export type PolicyRow = { farm_id: string; action_type: string; max_level: number; frequency_cap: number | null; spend_cap_kobo: number | null };
 
 /** The level an action may run at: the farm policy (default Level 2), never above the action's ceiling. */
@@ -44,5 +66,9 @@ export function allowedLevel(type: Pick<ActionTypeRow, "ceiling_level">, policy?
 
 export function proposalTitle(p: Pick<ProposalRow, "action_type" | "payload">): string {
   if (p.action_type === "create_farm_task") return `Task: ${p.payload?.title ?? "untitled"}`;
+  if (p.action_type === "prepare_replenishment_list") {
+    const n = p.payload?.items?.length ?? 0;
+    return `Draft replenishment list: ${n} item${n === 1 ? "" : "s"}`;
+  }
   return p.action_type.replace(/_/g, " ");
 }
