@@ -73,7 +73,7 @@ async function queuedDecisionIds(): Promise<Set<string>> {
  */
 export async function loadRecommendationFeed(farmId: string, now: number = Date.now()): Promise<RecommendationFeed> {
   const queued = await queuedDecisionIds().catch(() => new Set<string>());
-  const fresh = await fetchOpen(farmId);
+  const fresh = await fetchOpen(farmId, now);
   if (fresh) {
     await saveFeed('recommendations', farmId, fresh);
     return { items: fresh.filter((r) => !queued.has(r.id)), savedAt: null };
@@ -86,7 +86,7 @@ export async function loadRecommendationFeed(farmId: string, now: number = Date.
   };
 }
 
-async function fetchOpen(farmId: string): Promise<Recommendation[] | null> {
+async function fetchOpen(farmId: string, now: number): Promise<Recommendation[] | null> {
   const { data, error } = await loose
     .from('fie_recommendations')
     .select('id, kind, title, summary, evidence_refs, sufficiency, created_at, expires_at')
@@ -98,7 +98,7 @@ async function fetchOpen(farmId: string): Promise<Recommendation[] | null> {
     if (!isOfflineError(error)) reportError('recommendations_load_failed', error);
     return null;
   }
-  return toRecommendations((data ?? []) as Row[]);
+  return toRecommendations((data ?? []) as Row[], now);
 }
 
 export type DecideOutcome = 'sent' | 'queued' | 'failed';

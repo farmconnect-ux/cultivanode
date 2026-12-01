@@ -177,6 +177,13 @@ interface PlotOption {
   area_ha: number | null;
 }
 
+interface PlannedCycleOption {
+  id: string;
+  farm_id: string;
+  crop_id: string;
+  planting_date: string;
+}
+
 interface CycleOption {
   id: string;
   farm_id: string;
@@ -231,12 +238,15 @@ export function AiFarmAssistant({
   farms,
   plots,
   cycles,
+  plannedCycles = [],
   aiConsentGranted,
   lang,
 }: {
   farms: FarmOption[];
   plots: PlotOption[];
   cycles: CycleOption[];
+  /** Crops saved for a later planting date. They join the list on their planting day. */
+  plannedCycles?: PlannedCycleOption[];
   aiConsentGranted: boolean;
   lang: Locale;
 }) {
@@ -254,6 +264,7 @@ export function AiFarmAssistant({
   const selectedFarm = farms.find((f) => f.id === selectedFarmId) ?? farms[0];
   const farmCycles = cycles.filter((c) => c.farm_id === selectedFarm?.id);
   const selectedCycle = farmCycles.find((c) => c.id === selectedCycleId);
+  const farmPlanned = plannedCycles.filter((c) => c.farm_id === selectedFarm?.id);
   const plotName = (plotId: string | null) => plots.find((p) => p.id === plotId)?.name;
   const canAsk = aiConsentGranted && Boolean(selectedFarm);
 
@@ -485,7 +496,17 @@ export function AiFarmAssistant({
                 </option>
               ))}
             </select>
-            {farmCycles.length === 0 && selectedFarm && (
+            {farmCycles.length === 0 && selectedFarm && farmPlanned.length > 0 && (
+              <span className="text-[11px] text-on-surface-variant">
+                {farmPlanned.map((c) => `${pretty(c.crop_id)} (planting ${c.planting_date})`).join(", ")}{" "}
+                {farmPlanned.length === 1 ? "is" : "are"} still planned. Crop advice starts on the planting date, or{" "}
+                <Link href={`/${lang}/account/crops/${farmPlanned[0]!.id}`} className="underline">
+                  change the status
+                </Link>{" "}
+                once you have planted.
+              </span>
+            )}
+            {farmCycles.length === 0 && selectedFarm && farmPlanned.length === 0 && (
               <span className="text-[11px] text-on-surface-variant">
                 No active crop on this farm.{" "}
                 <Link href={`/${lang}/account/crops`} className="underline">
