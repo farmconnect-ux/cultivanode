@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { buildRestockList } from "@cultivanode/shared";
 import { createInventoryItem, recordStockMovement } from "@/actions/farm-ops";
 import { PageHeader } from "@/components/ds/page-header";
-import { ActionDialog } from "@/components/live/action-form";
+import { draftReplenishmentList } from "@/actions/fie-actions";
+import { ActionButton, ActionDialog } from "@/components/live/action-form";
 import { Bars, Chip, DataTable, KpiGrid, Pill, Section, Split, Stack, StartHere } from "@/components/live/kit";
 import { MetricCard } from "@/components/live/metric-card";
 import { hasLocale } from "@/i18n/config";
@@ -108,6 +109,19 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
           <p className="text-body-sm text-on-surface-variant">
             Items at or below the reorder level you set, with how much brings each back to that level. Check prices with sellers before you buy.
           </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {[...new Set(restock.map((r) => r.farmId))].map((farmId) => (
+              <ActionButton
+                key={farmId}
+                action={draftReplenishmentList}
+                hidden={{ lang, farm_id: farmId }}
+                label={scope.farms.length > 1 ? `Save a draft list for ${farmName.get(farmId) ?? "this farm"}` : "Save as a draft list"}
+                icon="shopping_cart"
+                tone="secondary"
+              />
+            ))}
+            <span className="text-body-sm text-on-surface-variant">Fertiliser and chemical lines are left out of the saved list.</span>
+          </div>
           <DataTable
             rows={restock}
             rowKey={(r) => r.id}
