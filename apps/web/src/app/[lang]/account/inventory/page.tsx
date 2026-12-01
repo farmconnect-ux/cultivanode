@@ -121,8 +121,8 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
               {
                 label: "Find sellers",
                 cell: (r) => (
-                  <Link className="text-primary underline" href={`/${lang}/marketplace?q=${encodeURIComponent(r.itemName)}`}>
-                    Search the marketplace
+                  <Link className="text-primary underline" href={`/${lang}/account/inventory/sellers?item=${r.id}`}>
+                    Compare sellers
                   </Link>
                 ),
               },
