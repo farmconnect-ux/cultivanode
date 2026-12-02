@@ -44,7 +44,9 @@ export const APPROVED_CHEMICALS_REGISTRY: ApprovedAgrochemical[] = [
   },
   {
     id: 'emamectin-5sg',
-    brandName: 'Proclaim / Ampligo (Emamectin benzoate)',
+    // Fix 2 (2 Dec): Ampligo is chlorantraniliprole + lambda-cyhalothrin, not emamectin benzoate, so it is
+    // not an alias of this product. Proclaim is an emamectin benzoate product.
+    brandName: 'Proclaim (Emamectin benzoate)',
     activeIngredient: 'Emamectin Benzoate',
     category: 'insecticide',
     recommendedRateLitersOrKgPerHa: 0.25, // 250g/ha

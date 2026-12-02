@@ -16,7 +16,7 @@ import {
   resolveAssistantPromptVersionId,
 } from "@/lib/ai-prompt-registry";
 
-const PINNED = { version: "assistant-v1", sha256: "ef2db6d2dc332a3b3bad9bbce9f9de45bea7dc0f52047b154a51d1f5d1eee98e" };
+const PINNED = { version: "assistant-v2", sha256: "291b40b88eabc76470843c76f0d4268f2348262e9a274929fedb085ab5a62fb0" };
 const VERSION_ID = "55555555-5555-4555-8555-555555555555";
 
 describe("assistant prompt version", () => {
@@ -37,7 +37,7 @@ describe("assistant prompt version", () => {
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
     expect(mocks.rpc).toHaveBeenCalledWith("resolve_ai_prompt_version_id", {
       p_prompt_key: "assistant",
-      p_version: "assistant-v1",
+      p_version: "assistant-v2",
       p_content_sha256: PINNED.sha256,
     });
   });
