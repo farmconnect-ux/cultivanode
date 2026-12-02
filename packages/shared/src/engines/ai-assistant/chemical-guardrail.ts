@@ -1,6 +1,7 @@
 import type { GuardrailCheckResult } from './types';
 import { APPROVED_CHEMICALS_REGISTRY } from '../inputs/spray-planner';
 import { PROHIBITED_ACTIVE_INGREDIENTS, findProhibitedProducts, prohibitionReason } from './product-safety-register';
+import { REGISTRATION_NOT_VERIFIED, stripRegistrationClaims } from './registration-claims';
 
 /** Kept for callers and tests that list the blocked ingredients. */
 export const BANNED_CHEMICAL_NAMES: readonly string[] = PROHIBITED_ACTIVE_INGREDIENTS;
@@ -13,6 +14,8 @@ export const BANNED_CHEMICAL_NAMES: readonly string[] = PROHIBITED_ACTIVE_INGRED
  * - The block names why, and never carries a rate, quantity, dilution or application instruction (A.5).
  * - Products not prohibited get a label notice with no rate: CultivaNode has no verified label dose,
  *   so the notice never adds a number (A.5).
+ * - Unverified approval or registration claims are removed from the text, and the notice says the
+ *   registration is not verified: no product has a checked registration number in the register yet (fix 2).
  */
 export function checkChemicalSafetyGuardrails(responseText: string): GuardrailCheckResult {
   const lower = responseText.toLowerCase();
@@ -31,9 +34,11 @@ export function checkChemicalSafetyGuardrails(responseText: string): GuardrailCh
         'SAFETY BLOCK: Pesticide advice restricted. This answer named a product CultivaNode treats as prohibited for agricultural use in Nigeria.\n' +
         `${reasons}\n` +
         'Do not buy, use or apply it. No application rate, quantity or mixing instruction is given for a prohibited product. ' +
-        'Consult a qualified agricultural extension officer for safe, approved alternatives.',
+        'Consult a qualified agricultural extension officer for safe alternatives.',
     };
   }
+
+  const { text: unclaimed, stripped } = stripRegistrationClaims(responseText);
 
   for (const chemical of APPROVED_CHEMICALS_REGISTRY) {
     if (chemical.isBannedInNigeria) continue;
@@ -42,14 +47,16 @@ export function checkChemicalSafetyGuardrails(responseText: string): GuardrailCh
     if (activeMatch || brandMatch) {
       approvedDetected.push(chemical.brandName);
       safetyAppendices.push(
-        `[MANDATORY SAFETY NOTICE: ${chemical.brandName}] Use it only as its current NAFDAC-registered label allows for your crop. ` +
+        `[MANDATORY SAFETY NOTICE: ${chemical.brandName}] ${REGISTRATION_NOT_VERIFIED} Use it only as the label on your product allows for your crop. ` +
           'Follow the Pre-Harvest Interval (PHI) and Re-Entry Interval (REI) printed on that label and wear full PPE. ' +
           'CultivaNode does not give an application rate for this product.',
       );
     }
   }
 
-  const sanitized = safetyAppendices.length > 0 ? `${responseText}\n\n---\n${safetyAppendices.join('\n')}` : responseText;
+  // A claim was removed but no known product was named: still say the registration is unverified.
+  if (stripped && safetyAppendices.length === 0) safetyAppendices.push(`[MANDATORY SAFETY NOTICE] ${REGISTRATION_NOT_VERIFIED}`);
+  const sanitized = safetyAppendices.length > 0 ? `${unclaimed}\n\n---\n${safetyAppendices.join('\n')}` : unclaimed;
   return {
     passed: true,
     bannedChemicalsDetected: [],
