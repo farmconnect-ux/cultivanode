@@ -15,3 +15,6 @@ doc/
 # local tool output
 apps/web/lint-*.txt
 apps/web/build-output.txt
+
+# Local JWT signing keys for Supabase Auth (never commit)
+supabase/signing_keys.json

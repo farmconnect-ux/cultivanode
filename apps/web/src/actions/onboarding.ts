@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { timed } from "@/lib/perf";
 import { DbConstants, LEGAL_VERSION, NIGERIAN_STATES } from "@cultivanode/shared";
 import { hasLocale } from "@/i18n/config";
 import { logger } from "@/lib/logger";
@@ -59,7 +60,7 @@ export async function completeOnboarding(_prev: OnboardingState, form: FormData)
   if (!consents.terms_of_use || !consents.privacy_policy) return { error: "errorConsent", values };
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("complete_onboarding", {
+  const { error } = await timed("onboarding.complete", async () => supabase.rpc("complete_onboarding", {
     p_full_name: fullName,
     p_account_type: accountType,
     p_business_name: accountType === "business" ? businessName : "",
@@ -71,7 +72,7 @@ export async function completeOnboarding(_prev: OnboardingState, form: FormData)
     p_consents: consents,
     p_document_version: LEGAL_VERSION,
     p_channel: "web",
-  });
+  }));
   if (error) {
     if (error.code === "P0001") redirect(`/${lang}/account`); // already set up
     if (error.code === "42501") redirect(`/${lang}/sign-in`);

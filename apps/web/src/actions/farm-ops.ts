@@ -309,7 +309,7 @@ const OBS_CATEGORY = ["pest", "disease", "nutrient_deficiency", "weed_infestatio
 const SEVERITY = ["low", "medium", "high", "critical"] as const;
 
 export async function logObservation(_: FormResult, form: FormData): R {
-  const { supabase, uid, user } = await actor(form);
+  const { supabase, uid, user } = await actorWithUser(form);
   const cycleId = id(form, "crop_cycle_id");
   const category = oneOf(form, "category", OBS_CATEGORY);
   const title = text(form, "title", 140);
@@ -352,7 +352,7 @@ export async function logObservation(_: FormResult, form: FormData): R {
 
 /** Ask the AI about an observation's photos again (or for the first time, once the switch is on). */
 export async function analyseObservationPhotos(_: FormResult, form: FormData): R {
-  const { supabase, user } = await actor(form);
+  const { supabase, user } = await actorWithUser(form);
   const obsId = id(form, "id");
   if (!obsId) return fail("Observation not found.");
   const outcome = await analyseObservation(supabase as unknown as SupabaseClient, user, obsId, text(form, "lang", 5) === "yo" ? "yo" : "en");

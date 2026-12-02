@@ -101,6 +101,11 @@ function NavLink({ item, href, active, onNavigate }: { item: NavItem; href: stri
   return (
     <Link
       href={href}
+      // Fix prompt 16: every sidebar link used to prefetch its whole (dynamic, signed-in) page as soon as it
+      // was on screen: about 30 background server renders per page view, each with its own database reads,
+      // competing with the page the farmer is waiting for on mobile data. Pages now load on tap, and the
+      // existing account loading skeleton shows at once.
+      prefetch={false}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
@@ -204,7 +209,7 @@ function SidebarBody({
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 shrink-0 items-center px-5">
-        <Link href={basePath + (props.consoleBadge ? "/admin" : "/account")} className="min-w-0 rounded-lg" onClick={onNavigate}>
+        <Link href={basePath + (props.consoleBadge ? "/admin" : "/account")} prefetch={false} className="min-w-0 rounded-lg" onClick={onNavigate}>
           <BrandLockup tagline={props.brandTagline} />
         </Link>
         {props.consoleBadge && (
@@ -230,7 +235,7 @@ function SidebarBody({
                   <DropdownMenuLabel>Switch workspace</DropdownMenuLabel>
                   {workspaces.map((w) => (
                     <DropdownMenuItem key={w.id} asChild>
-                      <Link href={workspaceHref(w.id)} onClick={onNavigate}>
+                      <Link href={workspaceHref(w.id)} prefetch={false} onClick={onNavigate}>
                         <Icon name={w.id === activeWorkspace ? "radio_button_checked" : "radio_button_unchecked"} />
                         <span className="flex min-w-0 flex-col">
                           <span className="font-semibold">{w.name}</span>
@@ -250,6 +255,7 @@ function SidebarBody({
             {context && (
               <Link
                 href={context.href ?? "#"}
+                prefetch={false}
                 onClick={onNavigate}
                 className={cn("block rounded-lg", current && "mt-2.5 border-t border-[#f1f5f9] pt-2.5")}
               >
@@ -467,7 +473,7 @@ export function AppShell(props: AppShellProps) {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button variant="ghost" size="icon-sm" asChild className="relative">
-                        <Link href={props.notificationsHref} aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}>
+                        <Link href={props.notificationsHref} prefetch={false} aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}>
                           <Icon name="notifications" className="text-xl" filled={unreadCount > 0} />
                           {unreadCount > 0 && (
                             <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-error px-1 text-[0.625rem] font-bold leading-4 text-white ring-2 ring-surface">

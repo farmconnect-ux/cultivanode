@@ -75,20 +75,24 @@ export default async function AccountHome({ params, searchParams }: PageProps<"/
   }
 
   // Farmer workspace
-  const { data: sellerShop } = await supabase
-    .from("marketplace_sellers")
-    .select("id")
-    .eq("profile_id", account.userId)
-    .maybeSingle();
-  const { count: pendingMarketplaceOrders } = sellerShop
-    ? await supabase.from("marketplace_fulfilments").select("id", { count: "exact", head: true }).eq("seller_id", sellerShop.id).eq("status", "placed")
-    : { count: 0 };
-
+  // Fix prompt 16: the seller-order count and the farm/booking reads don't depend on each other, so they
+  // run together instead of one after the other (two fewer round trips to the database before render).
   const scope = [
     `owner_id.eq.${account.userId}`,
     ...(account.orgIds.length ? [`organization_id.in.(${account.orgIds.join(",")})`] : []),
   ];
-  const [{ data: farms }, { data: bookingsRes }] = await Promise.all([
+  const pendingOrdersCount = async (): Promise<number> => {
+    const { data: sellerShop } = await supabase.from("marketplace_sellers").select("id").eq("profile_id", account.userId).maybeSingle();
+    if (!sellerShop) return 0;
+    const { count } = await supabase
+      .from("marketplace_fulfilments")
+      .select("id", { count: "exact", head: true })
+      .eq("seller_id", sellerShop.id)
+      .eq("status", "placed");
+    return count ?? 0;
+  };
+  const [pendingMarketplaceOrders, { data: farms }, { data: bookingsRes }] = await Promise.all([
+    pendingOrdersCount(),
     supabase.from("farms").select("id, name, state, lga, area_ha").or(scope.join(",")).order("created_at"),
     supabase.rpc("my_bookings", { p_limit: 50 }),
   ]);
