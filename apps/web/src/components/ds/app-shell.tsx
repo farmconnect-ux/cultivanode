@@ -423,7 +423,7 @@ export function AppShell(props: AppShellProps) {
         </aside>
 
         <div className="lg:pl-72">
-          <header className="sticky top-0 z-30 border-b border-border bg-surface/95">
+          <header className="sticky top-0 z-30 border-b border-border bg-surface">
             <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>

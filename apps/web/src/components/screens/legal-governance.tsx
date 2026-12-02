@@ -9,6 +9,7 @@ import { showScreenToast } from "@/components/ds/screen-dialog";
 import type { ScreenProps } from "./types";
 import { phrasebook } from "@/i18n/marketing";
 import YO from "@/i18n/yo-marketing/legal-governance";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 const tYo = phrasebook(YO);
 
@@ -382,7 +383,7 @@ export function LegalGovernance({ lang = "en" }: ScreenProps) {
                   </div>
                   <div className="p-4 rounded-xl bg-surface-container-low flex flex-col gap-2">
                     <span className="font-label-md text-label-md font-bold text-on-surface">{tYo("Marketplace Payments")}</span>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">{tYo("Marketplace buyers pay at checkout by card, bank transfer or USSD through a licensed payment provider.")}</p>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">{tYo(PAYMENTS_STATEMENT)}</p>
                   </div>
                 </div>
               </div>
@@ -426,9 +427,9 @@ export function LegalGovernance({ lang = "en" }: ScreenProps) {
                       </tr>
                       <tr className="bg-surface-container-low">
                         <td className="py-3 px-4 font-bold text-primary">{tYo("Marketplace buyers")}</td>
-                        <td className="py-3 px-4">{tYo("Payment checked by a licensed payment provider")}</td>
-                        <td className="py-3 px-4">{tYo("At checkout")}</td>
-                        <td className="py-3 px-4 text-on-surface-variant">{tYo("Card, bank transfer or USSD")}</td>
+                        <td className="py-3 px-4">{tYo("No payment check yet")}</td>
+                        <td className="py-3 px-4">{tYo("Not live yet")}</td>
+                        <td className="py-3 px-4 text-on-surface-variant">{tYo(PAYMENTS_STATEMENT)}</td>
                       </tr>
                     </tbody>
                   </table>

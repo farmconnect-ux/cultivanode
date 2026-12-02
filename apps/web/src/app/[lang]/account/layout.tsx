@@ -10,6 +10,7 @@ import { requireAccount } from "@/lib/account/session";
 import { getAvailableWorkspaces } from "@/lib/account/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { fill } from "@/lib/text";
+import { initials } from "@/lib/account/initials";
 
 export const metadata: Metadata = { robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -25,11 +26,6 @@ const ROLE_LABEL: Record<string, string> = {
   logistics_provider: "Logistics provider",
   customer: "Customer",
 };
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "C") + (parts.length > 1 ? parts.at(-1)![0] : "")).toUpperCase();
-}
 
 export default async function AccountLayout({ children, params }: LayoutProps<"/[lang]/account">) {
   const { lang } = await params;

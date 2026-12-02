@@ -119,7 +119,7 @@ export function AuthPage({
               </Link>
             </Button>
             <p className="mt-3 flex items-center gap-1.5 text-body-sm text-on-surface-variant">
-              <Icon name="bolt" className="text-base text-caution" /> About three minutes to set up, with BVN or NIN checks later.
+              <Icon name="bolt" className="text-base text-caution" /> About two minutes to set up, with BVN or NIN checks later.
             </p>
           </section>
 

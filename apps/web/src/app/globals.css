@@ -384,9 +384,9 @@
   .site-header {
     transition: box-shadow 250ms var(--ease-out-soft), background-color 250ms, backdrop-filter 250ms;
   }
+  /* Fix prompt 15: opaque once scrolled too, so text underneath never shows through on phones. */
   .site-header[data-scrolled] {
-    background-color: color-mix(in srgb, var(--color-surface-container-lowest) 92%, transparent);
-    backdrop-filter: saturate(1.4) blur(10px);
+    background-color: var(--color-surface-container-lowest);
     box-shadow: 0 6px 20px -12px rgb(15 23 42 / 0.18);
   }
 

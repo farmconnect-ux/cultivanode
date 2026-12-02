@@ -9,6 +9,7 @@ import type { ScreenProps } from "./types";
 import { showScreenToast } from "@/components/screens/screen-toast";
 import { phrasebook } from "@/i18n/marketing";
 import YO from "@/i18n/yo-marketing/how-it-works";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 const tYo = phrasebook(YO);
 
@@ -205,7 +206,7 @@ export function HowItWorks({ lang }: ScreenProps) {
                       <h4 className="font-headline-sm text-headline-sm text-on-surface">{tYo("Harvest & Sell")}</h4>
                       <span className="font-label-sm text-label-sm text-secondary bg-surface-container px-space-sm py-0.5 rounded-full font-semibold">{tYo("Marketplace")}</span>
                     </div>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">{tYo("List your produce on the marketplace. Buyers pay at checkout by card, bank transfer or USSD through a licensed payment provider.")}</p>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">{tYo("List your produce on the marketplace.")} {tYo(PAYMENTS_STATEMENT)}</p>
                   </div>
                 </div>
               </div>
@@ -312,10 +313,10 @@ export function HowItWorks({ lang }: ScreenProps) {
                   <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center shrink-0 font-label-md text-label-md font-bold">2</div>
                   <div className="flex flex-col flex-1">
                     <div className="flex items-center justify-between">
-                      <h4 className="font-headline-sm text-headline-sm text-on-surface">{tYo("Pay at Checkout")}</h4>
-                      <span className="font-label-sm text-label-sm text-secondary bg-surface-container px-space-sm py-0.5 rounded-full font-semibold">{tYo("Licensed Provider")}</span>
+                      <h4 className="font-headline-sm text-headline-sm text-on-surface">{tYo("Paying")}</h4>
+                      <span className="font-label-sm text-label-sm text-secondary bg-surface-container px-space-sm py-0.5 rounded-full font-semibold">{tYo("Pilot")}</span>
                     </div>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">{tYo("Pay by card, bank transfer or USSD through a licensed payment provider.")}</p>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">{tYo(PAYMENTS_STATEMENT)}</p>
                   </div>
                 </div>
                 <div className="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex items-start gap-space-md">
@@ -515,7 +516,7 @@ export function HowItWorks({ lang }: ScreenProps) {
                   </li>
                   <li className="flex items-start gap-space-xs">
                     <Icon name="account_balance_wallet" className="text-secondary text-[18px] shrink-0" />
-                    <span><strong>{tYo("Marketplace:")}</strong>{tYo(" Buyers pay at checkout by card, bank transfer or USSD through a licensed payment provider.")}</span>
+                    <span><strong>{tYo("Marketplace:")}</strong>{" "}{tYo(PAYMENTS_STATEMENT)}</span>
                   </li>
                 </ul>
               </div>
