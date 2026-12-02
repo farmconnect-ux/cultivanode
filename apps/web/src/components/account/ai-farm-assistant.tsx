@@ -278,8 +278,8 @@ export function AiFarmAssistant({
       text:
         lang === "yo"
           ? photoDiagnosisEnabled
-            ? "Ẹ n lẹ́ o! Mo jẹ́ Olùrànlọ́wọ́ Oko CultivaNode. Mo le ran yín lọ́wọ́ pẹlu imọran ogbin, iwọn ajilẹ (fertiliser), itọju kokoro (pests), ati aṣẹ aabo oogun ogbin NAFDAC. Ẹ le kọ ìbéèrè tàbí ki ẹ ya àwòrán ohun ọ̀gbìn yín fún ìwádìí àrùn."
-            : "Ẹ n lẹ́ o! Mo jẹ́ Olùrànlọ́wọ́ Oko CultivaNode. Mo le ran yín lọ́wọ́ pẹlu imọran ogbin, iwọn ajilẹ (fertiliser), itọju kokoro (pests), ati aṣẹ aabo oogun ogbin NAFDAC. Ẹ le kọ ìbéèrè yín."
+            ? "Ẹ n lẹ́ o! Mo jẹ́ Olùrànlọ́wọ́ Oko CultivaNode. Mo le ran yín lọ́wọ́ pẹlu imọran ogbin, iwọn ajilẹ (fertiliser), itọju kokoro (pests), ati aṣẹ aabo oogun ogbin NAFDAC. Ẹ le kọ ìbéèrè tàbí ki ẹ ya àwòrán ohun ọ̀gbìn yín fún ìwádìí àrùn."
+            : "Ẹ n lẹ́ o! Mo jẹ́ Olùrànlọ́wọ́ Oko CultivaNode. Mo le ran yín lọ́wọ́ pẹlu imọran ogbin, iwọn ajilẹ (fertiliser), itọju kokoro (pests), ati aṣẹ aabo oogun ogbin NAFDAC. Ẹ le kọ ìbéèrè yín."
           : photoDiagnosisEnabled
             ? "Welcome! I am the CultivaNode AI Farm Assistant powered by grounded agronomy intelligence and NAFDAC safety guardrails. Ask questions or upload crop photos to diagnose symptoms, calculate fertiliser rates, or check pesticide safety."
             : "Welcome! I am the CultivaNode AI Farm Assistant powered by grounded agronomy intelligence and NAFDAC safety guardrails. Ask questions about symptoms, fertiliser rates or pesticide safety.",
