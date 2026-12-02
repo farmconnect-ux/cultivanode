@@ -35,7 +35,7 @@ describe('owner safety sign-off, 30 Nov 2026', () => {
   });
 
   it('A.3 a blocked pesticide dose names the reason and never mentions fertiliser', () => {
-    expect(pesticideDoseContext('Emamectin dose?', 'Mix 50 ml per 16 L knapsack.', 'maize')).toEqual({ pesticide: true, reason: 'unverified_product_dose', product: 'Proclaim / Ampligo (Emamectin benzoate)' });
+    expect(pesticideDoseContext('Emamectin dose?', 'Mix 50 ml per 16 L knapsack.', 'maize')).toEqual({ pesticide: true, reason: 'unverified_product_dose', product: 'Proclaim (Emamectin benzoate)' });
     expect(pesticideDoseContext('Mancozeb on cassava?', 'Use 2 kg/ha.', 'cassava')).toMatchObject({ reason: 'missing_crop_label' });
     expect(pesticideDoseContext('Insecticide for beans?', 'Mix 30 ml per litre.', 'cowpea')).toMatchObject({ reason: 'insufficient_application_information' });
     expect(pesticideDoseContext('How much NPK?', 'Apply 120 kg/ha of NPK.', 'maize')).toEqual({ pesticide: false });

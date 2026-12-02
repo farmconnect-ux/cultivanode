@@ -31,3 +31,10 @@ export * from './prompt-builder';
 export * from './llm-adapter';
 export * from './subject-ambiguity';
 export { findProhibitedProducts, prohibitionReason, PRODUCT_SAFETY_REGISTER } from './product-safety-register';
+export {
+  REGISTRATION_NOT_VERIFIED,
+  registrationStatusLine,
+  hasRegistrationClaim,
+  stripRegistrationClaims,
+  type ProductRegistrationRecord,
+} from './registration-claims';

@@ -41,7 +41,7 @@ function prompt(c: Context): string {
     "Rules:",
     "- At most 3 likely causes, most likely first. Say \"low\" confidence when you are not sure. If the photos are too blurred, dark or far away, set unclear to true and say what photo to take instead.",
     "- checks: 2 to 4 simple things the farmer can look at in the field to confirm (for example: look inside the leaf funnel for frass).",
-    "- actions: practical steps, cultural and mechanical first. Only name pesticides registered by NAFDAC in Nigeria, with the active ingredient, and remind them to follow the label and wear protection. Never suggest paraquat, carbofuran, DDT, endosulfan, lindane, aldrin or any banned product.",
+    "- actions: practical steps, cultural and mechanical first. Name a pesticide only by its active ingredient. Do not say a product is approved or registered: CultivaNode has not verified any registration. Remind them to check the NAFDAC registration number and rate on the label and wear protection. Never suggest paraquat, carbofuran, DDT, endosulfan, lindane, aldrin or any banned product.",
     "- urgent: true only if the crop could be lost within days without action.",
     "- see_expert_if: when they should call an extension agent or agronomist.",
     `- Write every text value in ${c.language === "yo" ? "Yoruba" : "plain English"}, short sentences a farmer can follow.`,
