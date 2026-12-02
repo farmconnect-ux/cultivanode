@@ -36,6 +36,23 @@ export async function proposeFarmTask(_: FormResult, form: FormData): R {
   return ok(status === "executed" ? "Task created. Your farm's policy allows this without a separate approval." : "Task proposed. Approve it to create it.");
 }
 
+/** Gap 3: save the farm's restock lines as a draft replenishment list (Level 2). Nothing is posted or ordered. */
+export async function draftReplenishmentList(_: FormResult, form: FormData): R {
+  const { supabase } = await actor(form);
+  const farmId = id(form, "farm_id");
+  if (!farmId) return fail("Choose a farm.");
+  const { data, error } = await supabase.rpc("draft_replenishment_list" as never, { p_farm_id: farmId } as never);
+  if (error) {
+    const m = (error as { code?: string; message?: string }).message ?? "";
+    if ((error as { code?: string }).code === "42501" && /^This farm is set to tell you only/.test(m)) return fail(m);
+    return rpcFail(error, "draft_replenishment_list");
+  }
+  refreshPages("/intelligence", "/inventory");
+  return (data as { status?: string } | null)?.status === "nothing_to_restock"
+    ? ok("Nothing to add: no seed, feed, fuel or other line is at or below its reorder level.")
+    : ok("Draft list saved under Actions waiting on the farm intelligence page. Nothing was ordered.");
+}
+
 export async function approveAction(_: FormResult, form: FormData): R {
   const { supabase } = await actor(form);
   const proposalId = id(form, "id");
