@@ -84,7 +84,7 @@ export class FarmInventoryEngine {
   /**
    * Checks for expired or near-expiry batches
    */
-  public static checkExpiryStatus(item: InventoryItemState, thresholdDays: number = 30): {
+  public static checkExpiryStatus(item: Pick<InventoryItemState, 'expiryDate'>, thresholdDays: number = 30, now: number = Date.now()): {
     isExpired: boolean;
     isNearExpiry: boolean;
     daysRemaining: number | null;
@@ -94,7 +94,7 @@ export class FarmInventoryEngine {
     }
 
     const expiryTime = new Date(item.expiryDate).getTime();
-    const nowTime = Date.now();
+    const nowTime = now;
     const diffDays = Math.ceil((expiryTime - nowTime) / (1000 * 60 * 60 * 24));
 
     return {

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buildRestockList } from "@cultivanode/shared";
+import { buildRestockList, expiringStock, stockExpiry } from "@cultivanode/shared";
 import { createInventoryItem, recordStockMovement } from "@/actions/farm-ops";
 import { PageHeader } from "@/components/ds/page-header";
-import { ActionDialog } from "@/components/live/action-form";
+import { draftReplenishmentList } from "@/actions/fie-actions";
+import { ActionButton, ActionDialog } from "@/components/live/action-form";
 import { Bars, Chip, DataTable, KpiGrid, Pill, Section, Split, Stack, StartHere } from "@/components/live/kit";
 import { MetricCard } from "@/components/live/metric-card";
 import { hasLocale } from "@/i18n/config";
@@ -34,7 +35,9 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
   const farmName = new Map(scope.farms.map((f) => [f.id, f.name]));
   const value = list.reduce((s, i) => s + Number(i.quantity ?? 0) * Number(i.unit_cost_kobo ?? 0), 0);
   const low = list.filter((i) => Number(i.reorder_threshold) > 0 && Number(i.quantity) <= Number(i.reorder_threshold));
-  const expiring = list.filter((i) => i.expiry_date && Date.parse(i.expiry_date) - nowMs() < 30 * 86_400_000);
+  // Shared inventory engine (FarmInventoryEngine.checkExpiryStatus): expired or within 30 days, lines with stock left.
+  const expiring = expiringStock(list, nowMs());
+  const expiredCount = expiring.filter((i) => i.expiry.status === "expired").length;
   const byCat = Object.entries(list.reduce<Record<string, number>>((m, i) => ((m[i.category] = (m[i.category] ?? 0) + Number(i.quantity) * Number(i.unit_cost_kobo)), m), {}))
     .map(([k, v]) => ({ label: label(k), value: v }))
     .sort((a, b) => b.value - a.value);
@@ -100,7 +103,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
       <KpiGrid>
         <MetricCard label="Stock value" value={naira(value)} icon="account_balance_wallet" foot="Quantity × unit cost" />
         <MetricCard label="Below reorder level" value={low.length} icon="production_quantity_limits" iconTone={low.length ? "bg-caution-soft text-[#b45309]" : undefined} foot={low.slice(0, 2).map((i) => i.item_name).join(", ") || "All stocked"} />
-        <MetricCard label="Expiring in 30 days" value={expiring.length} icon="event_busy" foot={expiring.slice(0, 2).map((i) => i.item_name).join(", ") || "Nothing expiring"} />
+        <MetricCard label="Expired or expiring in 30 days" value={expiring.length} icon="event_busy" foot={expiredCount ? `${expiredCount} already expired` : expiring.slice(0, 2).map((i) => i.item_name).join(", ") || "Nothing expiring"} />
         <MetricCard label="Movements" value={(moves ?? []).length} icon="swap_horiz" foot="Latest receipts and issues" />
       </KpiGrid>
       {restock.length > 0 && (
@@ -108,6 +111,19 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
           <p className="text-body-sm text-on-surface-variant">
             Items at or below the reorder level you set, with how much brings each back to that level. Check prices with sellers before you buy.
           </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {[...new Set(restock.map((r) => r.farmId))].map((farmId) => (
+              <ActionButton
+                key={farmId}
+                action={draftReplenishmentList}
+                hidden={{ lang, farm_id: farmId }}
+                label={scope.farms.length > 1 ? `Save a draft list for ${farmName.get(farmId) ?? "this farm"}` : "Save as a draft list"}
+                icon="shopping_cart"
+                tone="secondary"
+              />
+            ))}
+            <span className="text-body-sm text-on-surface-variant">Fertiliser and chemical lines are left out of the saved list.</span>
+          </div>
           <DataTable
             rows={restock}
             rowKey={(r) => r.id}
@@ -121,8 +137,8 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
               {
                 label: "Find sellers",
                 cell: (r) => (
-                  <Link className="text-primary underline" href={`/${lang}/marketplace?q=${encodeURIComponent(r.itemName)}`}>
-                    Search the marketplace
+                  <Link className="text-primary underline" href={`/${lang}/account/inventory/sellers?item=${r.id}`}>
+                    Compare sellers
                   </Link>
                 ),
               },
@@ -151,7 +167,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
             },
             { label: "Unit cost", numeric: true, cell: (i) => naira(i.unit_cost_kobo) },
             { label: "Value", numeric: true, cell: (i) => naira(Number(i.quantity) * Number(i.unit_cost_kobo)) },
-            { label: "Expiry", cell: (i) => (i.expiry_date ? relDays(i.expiry_date) : "—") },
+            { label: "Expiry", cell: (i) => (i.expiry_date ? (stockExpiry(i, nowMs()).status === "expired" ? <Pill tone="critical">Expired</Pill> : relDays(i.expiry_date)) : "—") },
             { label: "Location", cell: (i) => i.storage_location ?? "—" },
           ]}
         />

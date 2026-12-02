@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { activeWithdrawals, groupSaleClearance } from "@cultivanode/shared";
 import { createLivestockGroup, logFeeding, logHealthEvent, logProduction } from "@/actions/farm-ops";
 import { PageHeader } from "@/components/ds/page-header";
 import { ActionDialog } from "@/components/live/action-form";
-import { Chip, DataTable, KpiGrid, LineChart, Section, Split, Stack, StartHere, Status } from "@/components/live/kit";
+import { Chip, DataTable, KpiGrid, LineChart, Pill, Section, Split, Stack, StartHere, Status } from "@/components/live/kit";
 import { MetricCard } from "@/components/live/metric-card";
 import { hasLocale } from "@/i18n/config";
 import { farmOptions, loadFarmScope } from "@/lib/account/scope";
@@ -24,19 +25,25 @@ export default async function Page({ params }: PageProps<"/[lang]/account/livest
   const supabase = await createClient();
   const ids = scope.farmIds.length ? scope.farmIds : ["00000000-0000-0000-0000-000000000000"];
   const since = new Date(nowMs() - 30 * 86_400_000).toISOString().slice(0, 10);
-  const [{ data: groups }, { data: health }, { data: feed }, { data: prod }, { data: animals }] = await Promise.all([
+  const today = new Date(nowMs()).toISOString().slice(0, 10);
+  const [{ data: groups }, { data: health }, { data: feed }, { data: prod }, { data: animals }, { data: inWithdrawal }] = await Promise.all([
     supabase.from("farm_livestock_groups").select("*").in("farm_id", ids).order("created_at"),
     supabase.from("farm_livestock_health_events").select("*").in("farm_id", ids).order("administered_on", { ascending: false }).limit(30),
     supabase.from("farm_livestock_feedings").select("group_id, quantity_kg, cost_kobo, feeding_date").in("farm_id", ids).gte("feeding_date", since),
     supabase.from("farm_livestock_production_logs").select("*").in("farm_id", ids).gte("log_date", since).order("log_date"),
     supabase.from("farm_livestock_animals").select("id, tag_number, species, breed, sex, current_weight_kg, health_status, group_id").in("farm_id", ids).order("tag_number"),
+    // Every treatment whose withdrawal may still be running, not only the last 30 events.
+    supabase.from("farm_livestock_health_events").select("id, group_id, administered_on, withdrawal_period_days, medication_name").in("farm_id", ids).gte("withdrawal_end_date", today),
   ]);
   const g = groups ?? [];
   const gName = new Map(g.map((x) => [x.id, x.group_name]));
   const head = g.reduce((s, x) => s + x.population, 0);
   const feedCost = (feed ?? []).reduce((s, f) => s + Number(f.cost_kobo), 0);
   const revenue = (prod ?? []).reduce((s, p) => s + Number(p.revenue_kobo), 0);
-  const withdrawals = (health ?? []).filter((h) => h.withdrawal_end_date && h.withdrawal_end_date >= new Date().toISOString().slice(0, 10));
+  // Shared livestock engine (FarmLivestockEngine.evaluateHealthWithdrawal / canSellOrSlaughter), from the
+  // withdrawal days the farmer copied from the medicine label.
+  const withdrawals = activeWithdrawals(inWithdrawal ?? [], nowMs());
+  const clearance = new Map(g.map((x) => [x.id, groupSaleClearance(x.id, inWithdrawal ?? [], nowMs())]));
   const eggDays = new Map<string, number>();
   for (const p of prod ?? []) if (p.product_type === "eggs") eggDays.set(p.log_date ?? "", (eggDays.get(p.log_date ?? "") ?? 0) + Number(p.quantity));
   const eggSeries = [...eggDays.entries()].sort().map(([d, v]) => ({ x: d.slice(5), y: v }));
@@ -156,6 +163,15 @@ export default async function Page({ params }: PageProps<"/[lang]/account/livest
                   { label: "Age", numeric: true, cell: (x) => (x.age_weeks != null ? `${x.age_weeks} wk` : "—") },
                   { label: "Housing", cell: (x) => x.housing_location ?? "—" },
                   { label: "Health", cell: (x) => <Status value={x.health_status} /> },
+                  {
+                    label: "Sale or slaughter",
+                    cell: (x) => {
+                      const c = clearance.get(x.id);
+                      if (!c || c.permitted) return <Pill tone="positive">No withdrawal recorded</Pill>;
+                      const days = Math.max(...c.restrictions.map((r) => r.daysRemaining));
+                      return <Pill tone="caution" icon="medication">Withdrawal: {days} day{days === 1 ? "" : "s"} left</Pill>;
+                    },
+                  },
                 ]}
               />
             </Section>

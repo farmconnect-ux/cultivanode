@@ -11,8 +11,8 @@ import { MetricCard } from "@/components/live/metric-card";
 import { hasLocale } from "@/i18n/config";
 import { loadFarmScope } from "@/lib/account/scope";
 import { requireAccount } from "@/lib/account/session";
-import { ago, label } from "@/lib/format";
-import { proposalTitle, type ProposalRow } from "@/lib/fie-actions";
+import { ago, label, naira } from "@/lib/format";
+import { DRAFT_ONLY_ACTIONS, proposalTitle, type ProposalRow } from "@/lib/fie-actions";
 import { KIND_LABEL, KIND_TONE, SEVERITY_TONE, evidenceFacts, monitorLabel, toRecommendationView, type RecommendationRow } from "@/lib/intelligence";
 import { createClient } from "@/lib/supabase/server";
 
@@ -77,6 +77,18 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
                           <span className="text-on-surface">{proposalTitle(p)}</span>
                         )}
                         <span className="text-on-surface-variant">{p.payload?.due_date ? ` · due ${p.payload.due_date}` : ""}</span>
+                        {p.action_type === "prepare_replenishment_list" && p.payload?.items && (
+                          <span className="mt-1 flex flex-col gap-0.5 text-on-surface-variant">
+                            <Pill tone="neutral" icon="shopping_cart">Draft only, nothing is ordered</Pill>
+                            {p.payload.items.slice(0, 6).map((it) => (
+                              <span key={it.inventory_id}>
+                                {it.item_name}: {it.to_reorder_level} {it.unit} back to your reorder level
+                                {it.estimated_cost_kobo != null ? ` (about ${naira(it.estimated_cost_kobo)} at your last price)` : ""}
+                              </span>
+                            ))}
+                            {p.payload.items.length > 6 && <span>and {p.payload.items.length - 6} more on the inventory page</span>}
+                          </span>
+                        )}
                         {p.proposed_via === "system" && (
                           <span className="mt-1 flex flex-wrap items-center gap-2">
                             <Pill tone="neutral" icon="edit_note">Drafted from a farm alert</Pill>
@@ -85,8 +97,14 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
                         )}
                       </span>
                       <span className="flex items-center gap-2">
-                        <ActionButton action={approveAction} hidden={{ lang, id: p.id, recommendation_id: p.recommendation_id ?? "" }} label="Approve" icon="check" tone="secondary" />
-                        <ActionButton action={rejectAction} hidden={{ lang, id: p.id, recommendation_id: p.recommendation_id ?? "" }} label="Reject" icon="close" />
+                        {DRAFT_ONLY_ACTIONS.has(p.action_type) ? (
+                          <ActionButton action={rejectAction} hidden={{ lang, id: p.id, recommendation_id: "" }} label="Dismiss" icon="close" />
+                        ) : (
+                          <>
+                            <ActionButton action={approveAction} hidden={{ lang, id: p.id, recommendation_id: p.recommendation_id ?? "" }} label="Approve" icon="check" tone="secondary" />
+                            <ActionButton action={rejectAction} hidden={{ lang, id: p.id, recommendation_id: p.recommendation_id ?? "" }} label="Reject" icon="close" />
+                          </>
+                        )}
                       </span>
                     </li>
                   ))}

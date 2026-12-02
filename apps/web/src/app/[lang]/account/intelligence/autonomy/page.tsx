@@ -23,7 +23,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
   const db = (await createClient()) as unknown as SupabaseClient;
   const ids = scope.farmIds.length ? scope.farmIds : ["00000000-0000-0000-0000-000000000000"];
   const [{ data: typeRows }, { data: policyRows }] = await Promise.all([
-    db.from("fie_action_types").select("action_type, label, risk_tier, ceiling_level, executable, note").order("ceiling_level", { ascending: false }),
+    db.from("fie_action_types").select("action_type, label, risk_tier, ceiling_level, executable, draftable, note").order("ceiling_level", { ascending: false }),
     db.from("fie_autonomy_policies").select("farm_id, action_type, max_level, frequency_cap, spend_cap_kobo").in("farm_id", ids),
   ]);
   const types = (typeRows ?? []) as ActionTypeRow[];
@@ -56,7 +56,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/intell
                   </span>
                   <span className="flex items-center gap-2">
                     <Pill tone={t.risk_tier === "high" ? "critical" : t.risk_tier === "medium" ? "caution" : "neutral"}>{t.risk_tier} risk</Pill>
-                    {t.executable ? (
+                    {t.executable || t.draftable ? (
                       <ActionDialog title={`${t.label} on ${farm.name}`} trigger="Change" icon="tune" tone="ghost" action={setAutonomyPolicy}
                         hidden={{ lang, farm_id: farm.id, action_type: t.action_type }}
                         fields={[
