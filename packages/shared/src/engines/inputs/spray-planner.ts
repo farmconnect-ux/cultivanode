@@ -1,21 +1,10 @@
 import type { ApprovedAgrochemical, FarmerSuppliedDose, SprayPlan } from './types';
 import { findProhibitedProducts, prohibitionReason } from '../ai-assistant/product-safety-register';
 
+// Fix 3 (2 Dec 2026): products on the NAFDAC banned list are not in the planner at all (atrazine and
+// paraquat used to be listed here, flagged as banned). Prohibited products live only in the product
+// safety register; a test fails if any product below matches it.
 export const APPROVED_CHEMICALS_REGISTRY: ApprovedAgrochemical[] = [
-  {
-    id: 'atrazine-500sc',
-    brandName: 'Atrazine 500 SC',
-    activeIngredient: 'Atrazine',
-    category: 'herbicide',
-    recommendedRateLitersOrKgPerHa: 3.0,
-    sprayVolumeLitersPerHa: 200,
-    preHarvestIntervalDays: 60,
-    reEntryIntervalHours: 24,
-    targetCrops: ['maize', 'sorghum'],
-    targetPests: ['annual grasses', 'broadleaf weeds'],
-    // Prohibited by NAFDAC from 1 January 2025 (owner decisions A.2 and A.5, 30 Nov 2026).
-    isBannedInNigeria: true,
-  },
   {
     id: 'glyphosate-360sl',
     brandName: 'ForceUp / Roundup 360 SL',
@@ -55,19 +44,6 @@ export const APPROVED_CHEMICALS_REGISTRY: ApprovedAgrochemical[] = [
     targetPests: ['fall armyworm', 'tuta absoluta', 'fruit borer'],
     isBannedInNigeria: false,
   },
-  {
-    id: 'paraquat-dichloride',
-    brandName: 'Gramoxone / Paraquat',
-    activeIngredient: 'Paraquat Dichloride',
-    category: 'herbicide',
-    recommendedRateLitersOrKgPerHa: 3.0,
-    sprayVolumeLitersPerHa: 200,
-    preHarvestIntervalDays: 90,
-    reEntryIntervalHours: 72,
-    targetCrops: [],
-    targetPests: [],
-    isBannedInNigeria: true, // BANNED by NAFDAC
-  },
 ];
 
 
@@ -89,11 +65,16 @@ export function generateSprayPlan(
   knapsackTankLiters = 16,
   farmerDose?: FarmerSuppliedDose | null
 ): SprayPlan {
+  // A banned product id (e.g. an old 'atrazine-500sc' link) is refused as banned, not as unknown.
+  const banned = findProhibitedProducts(chemicalId);
+  if (banned.length > 0) {
+    throw new Error(`CRITICAL CHEMICAL SAFETY ERROR: ${banned.map((m) => prohibitionReason(m)).join(' ')} It is BANNED from agricultural use in Nigeria.`);
+  }
   const chemical = APPROVED_CHEMICALS_REGISTRY.find((c) => c.id === chemicalId);
   if (!chemical) {
     throw new Error(`Chemical not recognized in agrochemicals registry: ${chemicalId}`);
   }
-  if (chemical.isBannedInNigeria) {
+  if (chemical.isBannedInNigeria || findProhibitedProducts(`${chemical.brandName} ${chemical.activeIngredient}`).length > 0) {
     throw new Error(`CRITICAL CHEMICAL SAFETY ERROR: ${chemical.brandName} is BANNED from agricultural use in Nigeria.`);
   }
   return planSprayFromFarmerDose({

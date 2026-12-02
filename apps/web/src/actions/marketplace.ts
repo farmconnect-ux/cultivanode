@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { nairaToKobo } from "@cultivanode/shared";
+import { marketplaceListingProhibition, nairaToKobo } from "@cultivanode/shared";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
 import { checkPhotos, deletePhotos, photoFiles, uploadPhotos } from "@/lib/listing-photos";
@@ -38,6 +38,9 @@ export async function createMarketplaceListingAction(formData: FormData) {
   const minOrderStr = text(formData, "min_order_quantity", 30) || "1";
   const state = text(formData, "state", 60) || "Oyo";
   const lga = text(formData, "lga", 60) || null;
+  // Fix 3: no banned product on the marketplace (the database refuses it too).
+  const prohibited = marketplaceListingProhibition(title, description);
+  if (prohibited) return { ok: false, error: prohibited };
   const photoError = checkPhotos(photoFiles(formData));
   if (photoError) return { ok: false, error: photoError };
   // No GPS on the form: place the listing at the centre of its state (not a fixed Ibadan point).

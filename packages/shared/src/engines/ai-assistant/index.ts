@@ -1,5 +1,12 @@
 export * from './types';
 export * from './chemical-guardrail';
+// Fix 3: the full NAFDAC register helpers (the original export line stays at the end of this file).
+export {
+  marketplaceListingProhibition,
+  normaliseProductText,
+  prohibitedTerms,
+  type ProhibitedProduct,
+} from './product-safety-register';
 export {
   detectFertiliserIntent,
   isValidVerifiedSourceQuote,
