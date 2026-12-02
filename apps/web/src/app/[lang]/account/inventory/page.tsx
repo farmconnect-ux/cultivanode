@@ -12,6 +12,7 @@ import { cycleOptions, farmOptions, loadFarmScope } from "@/lib/account/scope";
 import { requireAccount } from "@/lib/account/session";
 import { ago, label, naira, num, relDays, nowMs } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { movementIsIncoming } from "@/lib/farm-records-view";
 
 export const metadata: Metadata = { title: "Inventory & supplies" };
 
@@ -166,7 +167,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/invent
                 { label: "When", cell: (m) => ago(m.created_at) },
                 { label: "Item", cell: (m) => name.get(m.inventory_id) },
                 { label: "Movement", cell: (m) => label(m.transaction_type) },
-                { label: "Qty", numeric: true, cell: (m) => `${["purchase", "receipt", "return"].includes(m.transaction_type) ? "+" : "−"}${num(m.quantity, 1)} ${unit.get(m.inventory_id) ?? ""}` },
+                { label: "Qty", numeric: true, cell: (m) => `${movementIsIncoming(m.transaction_type) ? "+" : "−"}${num(m.quantity, 1)} ${unit.get(m.inventory_id) ?? ""}` },
                 { label: "Notes", cell: (m) => m.notes ?? "—" },
               ]}
             />

@@ -10,7 +10,7 @@ import { MetricCard } from "@/components/live/metric-card";
 import { hasLocale } from "@/i18n/config";
 import { cycleOptions, farmOptions, loadFarmScope } from "@/lib/account/scope";
 import { requireAccount } from "@/lib/account/session";
-import { label, naira, share } from "@/lib/format";
+import { label, marginLabel, naira, share } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { formatDay } from "@/lib/text";
 
@@ -36,7 +36,6 @@ export default async function Page({ params }: PageProps<"/[lang]/account/financ
   const ytd = t.filter((x) => (x.transaction_date ?? "") >= yearStart);
   const income = ytd.filter((x) => x.type === "income").reduce((s, x) => s + Number(x.amount_kobo), 0);
   const expense = ytd.filter((x) => x.type === "expense").reduce((s, x) => s + Number(x.amount_kobo), 0);
-  const margin = income ? ((income - expense) / income) * 100 : 0;
   const serviceIncome = (earnings ?? []).reduce((s, b) => s + Number(b.total_kobo), 0);
   const expByCat = Object.entries(ytd.filter((x) => x.type === "expense").reduce<Record<string, number>>((m, x) => ((m[x.category] = (m[x.category] ?? 0) + Number(x.amount_kobo)), m), {}))
     .map(([k, v]) => ({ label: label(k), value: v, tone: "caution" as const }))
@@ -107,7 +106,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/financ
       <KpiGrid>
         <MetricCard label="Revenue YTD" value={naira(income)} icon="trending_up" foot={`${ytd.filter((x) => x.type === "income").length} income entries`} />
         <MetricCard label="Expenses YTD" value={naira(expense)} icon="trending_down" foot={`${ytd.filter((x) => x.type === "expense").length} expense entries`} />
-        <MetricCard label="Net profit YTD" value={naira(income - expense)} icon="savings" iconTone={income - expense < 0 ? "bg-critical-soft text-critical" : undefined} foot={`${Math.round(margin)}% margin`} />
+        <MetricCard label="Net profit YTD" value={naira(income - expense)} icon="savings" iconTone={income - expense < 0 ? "bg-critical-soft text-critical" : undefined} foot={`${marginLabel(income, expense)} margin`} />
         <MetricCard label={serviceIncome ? "Service earnings" : "Active budgets"} value={serviceIncome ? naira(serviceIncome) : b.filter((x) => x.status === "active" || x.status === "approved").length} icon={serviceIncome ? "agriculture" : "request_quote"} foot={serviceIncome ? "Completed bookings you provided" : `${b.length} budgets in total`} />
       </KpiGrid>
       <Split
