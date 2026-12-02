@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 export async function GET(
   req: Request,
@@ -101,7 +102,7 @@ export async function GET(
         <h3>2. Farms and records</h3>
         <p>You add your farm by dropping a pin with your phone. Walking the boundary comes later. Records are kept in a Postgres database (Supabase) with PostGIS for farm locations, and row-level security so each account can only reach its own records.</p>
         <h3>3. Payments</h3>
-        <p>When you hire in the pilot, you pay the tractor owner or farm hand directly. Escrow (money held until you confirm the job) is coming once a licensed payment partner is signed. On the marketplace, buyers pay at checkout by card, bank transfer or USSD through a licensed payment provider.</p>
+        <p>When you hire in the pilot, you pay the tractor owner or farm hand directly. Escrow (money held until you confirm the job) is coming once a licensed payment partner is signed. ${PAYMENTS_STATEMENT}</p>
         <h3>4. Your data</h3>
         <p>We follow the Nigeria Data Protection Act 2023: we ask for consent before ID checks, store only masked ID numbers, and you can ask to download or delete your data.</p>
         <h3>5. Coming soon</h3>

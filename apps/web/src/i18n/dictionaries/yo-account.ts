@@ -46,7 +46,9 @@ const yoAccount: typeof enAccount = {
     intro: "Ìbéèrè díẹ̀ kí a lè fi àwọn irinṣẹ́ tó tọ́ hàn ọ́. Ó gba ìṣẹ́jú méjì péré.",
     aboutYou: "Nípa rẹ",
     fullName: "Orúkọ kíkún",
-    fullNameHint: "Bí ó ṣe wà lórí ìwé NIN rẹ. A ó lò ó láti fìdí ẹni tí o jẹ́ múlẹ̀ lẹ́yìn náà.",
+    // Pending native-speaker translation (fix prompt 15); English until reviewed, never machine-translated.
+    fullNameHint: "The name you want on your account.",
+    fullNameHintIdentity: "Bí ó ṣe wà lórí ìwé NIN rẹ. A ó lò ó láti fìdí ẹni tí o jẹ́ múlẹ̀ lẹ́yìn náà.",
     accountType: "Irú àkọọ́lẹ̀",
     individual: "Èmi nìkan",
     individualHint: "Àgbẹ̀ tàbí olùpèsè iṣẹ́ tó ń ṣiṣẹ́ fún ara rẹ̀",

@@ -13,6 +13,7 @@ import { cart, useCart } from "@/lib/cart";
 import { slot, type ScreenProps } from "./types";
 import { phrasebook } from "@/i18n/marketing";
 import YO from "@/i18n/yo-marketing/open-marketplace";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 const tYo = phrasebook(YO);
 
@@ -67,7 +68,7 @@ export function OpenMarketplace({ slots, lang, stats, filters, categories, state
               </span>
               <h1 className="font-headline-xl text-headline-xl-mobile tracking-tight text-primary sm:text-headline-xl">{tYo("CultivaNode Market")}</h1>
               <p className="font-body-lg text-body-lg text-on-surface-variant">
-                {tYo("Buy produce, seed and farm inputs straight from farms and suppliers in the South-West. Pay by card, bank transfer or USSD at checkout.")}
+                {tYo("Buy produce, seed and farm inputs straight from farms and suppliers in the South-West.")} {tYo(PAYMENTS_STATEMENT)}
               </p>
             </div>
 

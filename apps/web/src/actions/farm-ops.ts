@@ -40,7 +40,7 @@ export async function createPlot(_: FormResult, form: FormData): R {
   });
   if (error) return dbFail(error, "create_plot");
   refreshPages("/farms", `/farms/${farmId}`, "/crops");
-  return ok("Plot added.");
+  return ok("Plot saved.");
 }
 
 // ── Crop cycles, operations, scouting, harvest ──────────────────────────────────────────────
@@ -97,7 +97,7 @@ export async function createCropCycle(_: FormResult, form: FormData): R {
   });
   if (error) return dbFail(error, "create_crop_cycle");
   refreshPages("/crops", "/");
-  return ok("Crop cycle started.");
+  return ok("Crop cycle saved.");
 }
 
 type PlannedOp = { name: string; stage: string; operation_type: string; scheduled_date: string; required_machinery?: string | null; notes?: string | null };

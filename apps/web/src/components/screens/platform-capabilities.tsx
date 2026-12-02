@@ -9,6 +9,7 @@ import type { ScreenProps } from "./types";
 import { showScreenToast } from "@/components/screens/screen-toast";
 import { phrasebook } from "@/i18n/marketing";
 import YO from "@/i18n/yo-marketing/platform-capabilities";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 const tYo = phrasebook(YO);
 
@@ -493,7 +494,7 @@ export function PlatformCapabilities({ lang = "en" }: ScreenProps) {
                   <ul className="flex flex-col gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
                     <li className="flex items-center gap-space-xs"><Icon name="check_circle" className="text-secondary text-[18px]" />{tYo(" Origin records for each lot (planned).")}</li>
                     <li className="flex items-center gap-space-xs"><Icon name="check_circle" className="text-secondary text-[18px]" />{tYo(" Moisture and aflatoxin certificates (planned).")}</li>
-                    <li className="flex items-center gap-space-xs"><Icon name="check_circle" className="text-secondary text-[18px]" />{tYo(" Pay at checkout by card, bank transfer or USSD through a licensed payment provider.")}</li>
+                    <li className="flex items-center gap-space-xs"><Icon name="check_circle" className="text-secondary text-[18px]" />{" "}{tYo(PAYMENTS_STATEMENT)}</li>
                   </ul>
                 </div>
                 <div className="lg:col-span-5 bg-surface-container-low p-space-md rounded-xl flex flex-col gap-space-sm">

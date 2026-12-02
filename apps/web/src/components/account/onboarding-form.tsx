@@ -35,6 +35,8 @@ export function OnboardingForm({ lang, roles, t }: Props) {
   const initialRoles = Array.isArray(v.roles) && v.roles.length > 0 ? v.roles : ["crop_farmer"];
   const [accountType, setAccountType] = useState(String(v.account_type ?? "individual"));
   const [chosen, setChosen] = useState<string[]>(initialRoles);
+  // Fix prompt 15: the NIN wording on the name hint only applies once the person agrees to identity checks.
+  const [identityConsent, setIdentityConsent] = useState(false);
   const str = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
 
   const toggle = (role: string) => setChosen((c) => (c.includes(role) ? c.filter((r) => r !== role) : [...c, role]));
@@ -46,7 +48,7 @@ export function OnboardingForm({ lang, roles, t }: Props) {
 
       <Card className="flex flex-col gap-5">
         <h2 className="text-2xl font-bold">{o.aboutYou}</h2>
-        <Field id="full_name" label={o.fullName} hint={o.fullNameHint}>
+        <Field id="full_name" label={o.fullName} hint={identityConsent ? o.fullNameHintIdentity : o.fullNameHint}>
           <Input id="full_name" name="full_name" autoComplete="name" defaultValue={str("full_name")} required
                  aria-describedby="full_name-hint" aria-invalid={state.error === "errorName" || undefined} />
         </Field>
@@ -167,6 +169,7 @@ export function OnboardingForm({ lang, roles, t }: Props) {
         ].map((c) => (
           <label key={c.name} className="flex cursor-pointer items-start gap-3">
             <input type="checkbox" name={c.name} className="mt-1 size-5 shrink-0 accent-secondary"
+                   onChange={c.name === "consent_data" ? (e) => setIdentityConsent(e.currentTarget.checked) : undefined}
                    aria-invalid={(c.required && state.error === "errorConsent") || undefined} />
             <span>
               {c.label}{" "}

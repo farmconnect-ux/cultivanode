@@ -9,6 +9,7 @@ import { showScreenToast } from "@/components/ds/screen-dialog";
 import type { ScreenProps } from "./types";
 import { phrasebook } from "@/i18n/marketing";
 import YO from "@/i18n/yo-marketing/solutions-by-role";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 const tYo = phrasebook(YO);
 
@@ -416,7 +417,7 @@ export function SolutionsByRole({ lang }: ScreenProps) {
                     </li>
                     <li className="flex items-start gap-2">
                       <Icon name="check_circle" className="text-secondary text-[16px] mt-0.5" />
-                      <span>{tYo("Buyers pay at checkout by card, bank transfer or USSD through a licensed payment provider")}</span>
+                      <span>{tYo(PAYMENTS_STATEMENT)}</span>
                     </li>
                   </ul>
                 </div>
@@ -468,7 +469,7 @@ export function SolutionsByRole({ lang }: ScreenProps) {
                     </li>
                     <li className="flex items-start gap-2">
                       <Icon name="check_circle" className="text-secondary text-[16px] mt-0.5" />
-                      <span>{tYo("Pay at checkout by card, bank transfer or USSD through a licensed payment provider")}</span>
+                      <span>{tYo(PAYMENTS_STATEMENT)}</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <Icon name="check_circle" className="text-secondary text-[16px] mt-0.5" />

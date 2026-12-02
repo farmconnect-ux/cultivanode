@@ -44,7 +44,9 @@ const enAccount = {
     intro: "A few questions so we can show you the right tools. It takes about two minutes.",
     aboutYou: "About you",
     fullName: "Full name",
-    fullNameHint: "As it appears on your NIN slip. We use it to check your identity later.",
+    fullNameHint: "The name you want on your account.",
+    // Shown only when the person ticks the identity-check consent below (fix prompt 15).
+    fullNameHintIdentity: "As it appears on your NIN slip. We use it to check your identity later.",
     accountType: "Account type",
     individual: "Just me",
     individualHint: "A farmer or provider working for yourself",

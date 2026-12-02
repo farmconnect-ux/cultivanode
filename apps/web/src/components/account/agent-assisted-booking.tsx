@@ -7,6 +7,7 @@ import { Button, Card, Field, Input, Select, TextArea } from "@/components/ui";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/get-dictionary";
 import { formatDay } from "@/lib/text";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 type AgentFarmer = {
   id: string;
@@ -206,7 +207,7 @@ export function AgentAssistedBooking({
             </span>
           </div>
           <span className="text-xs text-on-surface-variant max-w-[12rem] text-right">
-            Cash or transfer on confirmation. Verified escrow terms apply.
+            {PAYMENTS_STATEMENT}
           </span>
         </div>
 

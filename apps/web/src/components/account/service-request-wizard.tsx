@@ -7,6 +7,7 @@ import { Button, Card, Field, Input, Select, TextArea } from "@/components/ui";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/get-dictionary";
 import { formatDay } from "@/lib/text";
+import { PAYMENTS_STATEMENT } from "@/lib/payments-copy";
 
 type Farm = {
   id: string;
@@ -394,7 +395,7 @@ export function ServiceRequestWizard({
                 {formatNaira(estimatedTotal)}
               </span>
               <span className="block text-xs text-on-surface-variant">
-                Payment is held in escrow upon operator confirmation and only released after your verification.
+                {PAYMENTS_STATEMENT}
               </span>
             </div>
           </Card>
