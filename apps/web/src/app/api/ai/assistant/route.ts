@@ -31,6 +31,12 @@ import { resolveServerVerifiedAgronomicContext } from "@/lib/farm-context/verifi
 import { retrieveFarmMemories } from "@/lib/memory/farm-memory.service";
 import { retrievePublishedAgronomicStandards } from "@/lib/rag/agronomic-standards-rag.service";
 import { logger } from "@/lib/logger";
+import {
+  PHOTO_DIAGNOSIS_OFF_CODE,
+  PHOTO_DIAGNOSIS_OFF_MESSAGE,
+  photoDiagnosisEnabled,
+  recordPhotoDiagnosisRefusal,
+} from "@/lib/photo-diagnosis-gate";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 /**
@@ -151,6 +157,11 @@ export async function POST(req: Request) {
       const consentCheck = await verifyAiIntelligenceConsent(session.client, session.user.id);
       if (!consentCheck.ok) return consentCheck.response;
 
+      // Fix 1: refuse a photo while the switch is off. There is no verified farm to audit against here.
+      if (body.imageBase64 && !(await photoDiagnosisEnabled())) {
+        return NextResponse.json({ error: PHOTO_DIAGNOSIS_OFF_MESSAGE, code: PHOTO_DIAGNOSIS_OFF_CODE }, { status: 403 });
+      }
+
       // Fail closed: farm-independent AI execution cannot currently be audited in `public.ai_audit_events`.
       return NextResponse.json(
         {
@@ -164,6 +175,21 @@ export async function POST(req: Request) {
     }
 
     const traceId = body.traceId ?? randomUUID();
+
+    // Fix 1 (2 Dec): the ai_photo_diagnosis switch is enforced here, not only by hiding the camera
+    // button. The photo never reaches a provider; one `blocked` audit row records the refusal.
+    if (body.imageBase64 && !(await photoDiagnosisEnabled())) {
+      await recordPhotoDiagnosisRefusal(verifiedFarmCaller, {
+        traceId,
+        surface: "assistant",
+        contextRefs: [{ source: "farms", record_id: verifiedFarmCaller.farmId }],
+      });
+      return NextResponse.json(
+        { error: PHOTO_DIAGNOSIS_OFF_MESSAGE, code: PHOTO_DIAGNOSIS_OFF_CODE, traceId },
+        { status: 403 },
+      );
+    }
+
     const snapshot = await getLiveFarmContextSnapshot(verifiedFarmCaller);
 
     // Revision 5 (Remediation C): Authoritative zone, plot ownership, and active crop-cycle growth stage
