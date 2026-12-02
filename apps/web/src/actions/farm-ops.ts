@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { OP_TYPES, addDays, missingOperations, suggestCropPlan } from "@/lib/crop-plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@cultivanode/shared";
+import { withdrawalEndDate } from "@cultivanode/shared";
 import { actor, date, dbFail, fail, id, kobo, num, ok, oneOf, optText, refreshPages, text, today } from "@/lib/account/act";
 import { photoFiles } from "@/lib/listing-photos";
 import { ANALYSE_MESSAGE, analyseObservation, checkScoutPhotos, uploadScoutPhotos } from "@/lib/scouting-photos";
@@ -457,7 +458,7 @@ export async function logHealthEvent(_: FormResult, form: FormData): R {
     head_affected: head,
     cost_kobo: kobo(form, "cost") ?? 0,
     withdrawal_period_days: withdrawal ?? undefined,
-    withdrawal_end_date: withdrawal ? new Date(Date.parse(on) + withdrawal * 86_400_000).toISOString().slice(0, 10) : null,
+    withdrawal_end_date: withdrawalEndDate(on, withdrawal),
     notes: optText(form, "notes"),
   });
   if (error) return dbFail(error, "log_health_event");
