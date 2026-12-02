@@ -9,7 +9,7 @@ import { OP_TYPES, addDays, missingOperations, suggestCropPlan } from "@/lib/cro
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@cultivanode/shared";
 import { withdrawalEndDate } from "@cultivanode/shared";
-import { actor, date, dbFail, fail, id, kobo, num, ok, oneOf, optText, refreshPages, text, today } from "@/lib/account/act";
+import { actor, actorWithUser, date, dbFail, fail, id, kobo, num, ok, oneOf, optText, refreshPages, text, today } from "@/lib/account/act";
 import { photoFiles } from "@/lib/listing-photos";
 import { ANALYSE_MESSAGE, analyseObservation, checkScoutPhotos, uploadScoutPhotos } from "@/lib/scouting-photos";
 
