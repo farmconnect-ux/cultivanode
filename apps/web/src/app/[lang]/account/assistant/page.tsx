@@ -4,6 +4,7 @@ import { AiFarmAssistant } from "@/components/account/ai-farm-assistant";
 import { PageHeader } from "@/components/ds/page-header";
 import { hasLocale } from "@/i18n/config";
 import { requireAccount } from "@/lib/account/session";
+import { isOn } from "@/lib/flags";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Farm assistant" };
@@ -26,7 +27,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ lang
   // assistant asks the user to add a farm first (FARM_CONTEXT_REQUIRED_FOR_AUDIT on the API).
   const farms = (farmsData ?? []).map((f) => ({ id: f.id, name: f.name, state: f.state, zone: f.zone as string | null }));
   const farmIds = farms.map((f) => f.id);
-  const [{ data: plotsData }, { data: cyclesData }, { data: plannedData }, { data: consent }] = await Promise.all([
+  const [{ data: plotsData }, { data: cyclesData }, { data: plannedData }, { data: consent }, photoDiagnosis] = await Promise.all([
     farmIds.length
       ? supabase.from("plots").select("id, farm_id, name, area_ha").in("farm_id", farmIds)
       : Promise.resolve({ data: [] as Array<{ id: string; farm_id: string; name: string; area_ha: number | null }> }),
@@ -59,6 +60,9 @@ export default async function AssistantPage({ params }: { params: Promise<{ lang
       .eq("profile_id", account.userId)
       .eq("consent_type", "ai_intelligence")
       .maybeSingle(),
+    // Fix 1: the camera only shows while Admin > Feature switches has photo diagnosis on.
+    // The API refuses photos on its own when the switch is off.
+    isOn("ai_photo_diagnosis"),
   ]);
   const cycles = (cyclesData ?? []).map((c) => ({
     id: c.id,
@@ -81,6 +85,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ lang
           cycles={cycles}
           plannedCycles={plannedData ?? []}
           aiConsentGranted={consent?.granted === true}
+          photoDiagnosisEnabled={photoDiagnosis}
           lang={lang}
         />
       </section>

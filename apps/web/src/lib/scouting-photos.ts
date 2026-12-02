@@ -10,6 +10,7 @@ import { diagnoseCropPhotos, type CropImage } from "@/lib/ai-vision";
 import { authorizeAiFarmClient } from "@/lib/engines-api-helper";
 import { isOn } from "@/lib/flags";
 import { logger } from "@/lib/logger";
+import { recordPhotoDiagnosisRefusal } from "@/lib/photo-diagnosis-gate";
 
 // Scouting photos live in the private "scouting-photos" bucket under {user id}/{observation id}/…
 // Everything here runs with the farmer's own session, so storage and row policies still apply.
@@ -96,14 +97,19 @@ export async function analyseObservation(
   observationId: string,
   language: "en" | "yo",
   images?: CropImage[],
+  opts: { auditRefusal?: boolean } = {},
 ): Promise<AnalyseOutcome> {
-  if (!(await isOn("ai_photo_diagnosis"))) return "off";
+  const enabled = await isOn("ai_photo_diagnosis");
+  // Saving an observation with photos while the switch is off is normal record keeping, not a request
+  // for diagnosis: it stays silent. An explicit "analyse" request (the API and the Analyse button)
+  // passes `auditRefusal`, so the refusal is recorded against the farm (fix 1, 2 Dec).
+  if (!enabled && !opts.auditRefusal) return "off";
   const { data: obs } = await db
     .from("crop_observations")
     .select("id, category, title, description, photo_urls, crop_cycles ( id, crop_id, farm_id, farms ( state ) )")
     .eq("id", observationId)
     .maybeSingle();
-  if (!obs) return "not_found";
+  if (!obs) return enabled ? "not_found" : "off";
   const o = obs as unknown as {
     id: string;
     category: string;
@@ -114,9 +120,22 @@ export async function analyseObservation(
   };
   // Without a crop cycle there is no farm to audit against, so the photos are not sent.
   const cycle = o.crop_cycles;
-  if (!cycle?.farm_id) return "not_found";
+  if (!cycle?.farm_id) return enabled ? "not_found" : "off";
 
   const gate = await authorizeAiFarmClient(db as unknown as SupabaseClient<Database>, user, cycle.farm_id);
+  if (!enabled) {
+    // Nothing is sent to a provider. Audit only when the farm and caller check out.
+    if (gate.authorized) {
+      await recordPhotoDiagnosisRefusal(gate.caller, {
+        surface: "scouting",
+        contextRefs: [
+          { source: "crop_observations", record_id: o.id },
+          { source: "crop_cycles", record_id: cycle.id },
+        ],
+      });
+    }
+    return "off";
+  }
   if (!gate.authorized) {
     if (gate.reason === "no_consent") return "no_consent";
     if (gate.reason === "inactive_account") return "not_allowed";
@@ -173,6 +192,7 @@ export async function analyseObservation(
 
 export const ANALYSE_MESSAGE: Record<AnalyseOutcome, string> = {
   done: "The AI has looked at your photos. Check its suggestion below.",
+  // Empty: saving photos while the switch is off stays silent. Explicit requests use PHOTO_DIAGNOSIS_OFF_MESSAGE.
   off: "",
   not_configured: "Photo analysis isn't set up yet.",
   no_photos: "Add a photo so the AI can look at it.",
