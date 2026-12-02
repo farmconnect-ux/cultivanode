@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { timed } from "@/lib/perf";
 import { isValidEmail, normalizeNgPhone } from "@cultivanode/shared";
 import { hasLocale, type Locale } from "@/i18n/config";
 import { logger } from "@/lib/logger";
@@ -75,14 +76,18 @@ export async function verifyCode(prev: AuthState, form: FormData): Promise<AuthS
   const method = prev.method;
   const target = prev.target;
 
-  const { data, error } =
+  const { data, error } = await timed("auth.verify_code", () =>
     method === "email"
-      ? await supabase.auth.verifyOtp({ email: target, token, type: "email" })
-      : await supabase.auth.verifyOtp({ phone: `+${target}`, token, type: "sms" });
+      ? supabase.auth.verifyOtp({ email: target, token, type: "email" })
+      : supabase.auth.verifyOtp({ phone: `+${target}`, token, type: "sms" }),
+  { method });
 
   if (error || !data.user) return { ...prev, error: error?.status === 429 ? "errorBusy" : "errorWrongCode" };
 
-  const { data: profile } = await supabase.from("profiles").select("onboarded_at").eq("id", data.user.id).maybeSingle();
+  const userId = data.user.id;
+  const { data: profile } = await timed("auth.verify_code.profile", async () =>
+    supabase.from("profiles").select("onboarded_at").eq("id", userId).maybeSingle(),
+  );
   const lang = locale(form);
   const next = safeNext(form.get("next"), lang);
   if (profile?.onboarded_at) redirect(next ?? `/${lang}/account`);

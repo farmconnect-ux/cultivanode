@@ -43,9 +43,11 @@ export default async function AccountLayout({ children, params }: LayoutProps<"/
     `owner_id.eq.${account.userId}`,
     ...(account.orgIds.length ? [`organization_id.in.(${account.orgIds.join(",")})`] : []),
   ];
-  const [{ count: unread }, { data: farms }] = await Promise.all([
+  // Fix prompt 16: feature flags are read alongside the other two queries rather than after them.
+  const [{ count: unread }, { data: farms }, flags] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     supabase.from("farms").select("id, name, state, lga, area_ha").or(scope.join(",")).order("created_at"),
+    getFlags(),
   ]);
 
   const availableWorkspaces = getAvailableWorkspaces(account);
@@ -86,7 +88,7 @@ export default async function AccountLayout({ children, params }: LayoutProps<"/
       user={{ name, subtitle: [role, account.profile.state].filter(Boolean).join(" · "), initials: initials(name) }}
       context={context}
       supportHref={site.contact.whatsappUrl ?? `/${lang}/contact`}
-      flags={await getFlags()}
+      flags={flags}
     >
       {children}
     </AccountShell>

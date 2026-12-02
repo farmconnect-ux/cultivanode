@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Locale } from "@/i18n/config";
+import { timed } from "@/lib/perf";
 import { createClient } from "@/lib/supabase/server";
 
 export type AccountProfile = {
@@ -36,11 +37,12 @@ export type Account = {
 };
 
 /** The signed-in person with profile and roles, once per request (layout and page share it). */
-export const loadAccount = cache(async (): Promise<Account | null> => {
+// Fix prompt 16: identity from the locally verified token (`getClaims`), not a network call to Auth on every page.
+export const loadAccount = cache(async (): Promise<Account | null> => timed("account.load", async () => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
-  const uid = data.user.id;
+  const { data } = await supabase.auth.getClaims();
+  const uid = data?.claims?.sub;
+  if (!uid) return null;
   const [{ data: profile }, { data: roles }, { data: orgs }] = await Promise.all([
     supabase
       .from("profiles")
@@ -64,7 +66,7 @@ export const loadAccount = cache(async (): Promise<Account | null> => {
     serviceTypes: held.filter((r) => r.role === "service_provider" && r.provider_type).map((r) => r.provider_type as string),
     orgIds: (orgs ?? []).map((o) => o.organization_id),
   };
-});
+}));
 
 /** Where a marketplace-only customer lands in the account area. */
 export const customerHome = (lang: Locale) => `/${lang}/account/marketplace/orders`;

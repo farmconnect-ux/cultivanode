@@ -20,20 +20,23 @@ const opt = (vals: string[]) => vals.map((v) => ({ value: v, label: label(v) }))
 export default async function Page({ params }: PageProps<"/[lang]/account/farms/[id]">) {
   const { lang, id } = await params;
   if (!hasLocale(lang)) notFound();
-  await requireAccount(lang);
+  // Fix prompt 16: the sign-in check, the farm and everything on it are read in one round trip instead of
+  // four in a row. Row level security still limits every read to farms the person can view; a farm they
+  // can't see comes back empty and the page is a 404, as before.
   const supabase = await createClient();
-  const { data: farm } = await supabase.from("farms").select("*").eq("id", id).maybeSingle();
-  if (!farm) notFound();
-  const [{ data: pt }, { data: plots }, { data: cycles }, { data: tx }, { data: groups }, { data: machines }] = await Promise.all([
+  const [, { data: farm }, { data: pt }, { data: plots }, { data: cycles }, { data: tx }, { data: groups }, { data: machines }, { data: soilRows }] = await Promise.all([
+    requireAccount(lang),
+    supabase.from("farms").select("*").eq("id", id).maybeSingle(),
     supabase.from("farm_points").select("lat, lng").eq("id", id).maybeSingle(),
     supabase.from("plots").select("*").eq("farm_id", id).order("name"),
     supabase.from("crop_cycles").select("id, plot_id, crop_id, variety_id, status, current_stage, health_status, expected_harvest_date").eq("farm_id", id).order("planting_date", { ascending: false }),
     supabase.from("farm_financial_transactions").select("type, amount_kobo").eq("farm_id", id),
     supabase.from("farm_livestock_groups").select("id, population").eq("farm_id", id),
     supabase.from("farm_machinery_assets").select("id").eq("farm_id", id),
+    supabase.from("soil_records").select("*, plots!inner(farm_id)").eq("plots.farm_id", id).order("tested_on", { ascending: false }),
   ]);
+  if (!farm) notFound();
   const p = plots ?? [];
-  const { data: soilRows } = p.length ? await supabase.from("soil_records").select("*").in("plot_id", p.map((x) => x.id)).order("tested_on", { ascending: false }) : { data: [] };
   const plotName = new Map(p.map((x) => [x.id, x.name]));
   const active = (cycles ?? []).filter((c) => !["completed", "abandoned"].includes(c.status));
   const plotHa = p.reduce((s, x) => s + Number(x.area_ha ?? 0), 0);

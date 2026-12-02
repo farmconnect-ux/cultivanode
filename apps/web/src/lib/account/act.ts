@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { FormResult } from "@/components/live/action-form";
 import { hasLocale, type Locale } from "@/i18n/config";
 import { logger } from "@/lib/logger";
+import { timed } from "@/lib/perf";
 import { createClient } from "@/lib/supabase/server";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,8 +18,27 @@ export function langOf(form: FormData): Locale {
   return hasLocale(l) ? l : "en";
 }
 
-/** The signed-in person and a database client bound to their session. */
+/**
+ * The signed-in person and a database client bound to their session.
+ *
+ * Fix prompt 16: identity comes from `getClaims()`, which checks the session token's signature locally
+ * against the project's published signing key (ES256 on Production) instead of asking Supabase Auth over
+ * the network on every save. On a project still using a shared secret it falls back to asking Auth, so it
+ * is never weaker than `getUser()`. Row level security still decides every read and write.
+ */
 export async function actor(form: FormData) {
+  const supabase = await createClient();
+  const { data } = await timed("auth.claims.action", () => supabase.auth.getClaims());
+  const uid = data?.claims?.sub;
+  if (!uid) redirect(`/${langOf(form)}/sign-in`);
+  return { supabase, uid };
+}
+
+/**
+ * Like `actor`, plus the full user record from Supabase Auth (one network call). Only for the few
+ * actions that pass the user to the AI gate (`authorizeAiFarmClient`), which needs more than the id.
+ */
+export async function actorWithUser(form: FormData) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect(`/${langOf(form)}/sign-in`);

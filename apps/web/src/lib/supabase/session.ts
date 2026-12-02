@@ -24,10 +24,13 @@ export async function updateSession(request: NextRequest, signInPath: string): P
     },
   });
 
-  // getUser() asks Supabase Auth, so a forged or expired cookie never passes.
-  const { data } = await supabase.auth.getUser();
+  // getClaims() refreshes an expired session and verifies the token's signature against the project's
+  // published signing key, so a forged or expired cookie never passes. With asymmetric keys (Production
+  // uses ES256) this needs no call to Supabase Auth; with a shared secret it asks Auth, like getUser().
+  // Fix prompt 16: this runs before every account page, prefetch and save, so the saved round trip counts.
+  const { data } = await supabase.auth.getClaims();
   const onSignIn = request.nextUrl.pathname === signInPath;
-  if (!data.user && !onSignIn) {
+  if (!data?.claims?.sub && !onSignIn) {
     const to = request.nextUrl.clone();
     to.pathname = signInPath;
     to.search = "";
