@@ -5,19 +5,30 @@ const whole = ng({ maximumFractionDigits: 0 });
 const one = ng({ maximumFractionDigits: 1 });
 const two = ng({ maximumFractionDigits: 2 });
 
-/** Kobo to "₦1,234,500". */
+/**
+ * Kobo to "₦1,234,500". The one money format for the account pages (fix prompt 14): a loss is written
+ * "-₦1,000" (sign before the naira sign, as the shared `formatNaira` does), never "₦-1,000".
+ */
 export function naira(kobo: number | null | undefined): string {
-  return `₦${whole.format(Math.round(Number(kobo ?? 0) / 100))}`;
+  const n = Math.round(Number(kobo ?? 0) / 100);
+  return `${n < 0 ? "-" : ""}₦${whole.format(Math.abs(n))}`;
 }
 
-/** Kobo to a short naira figure: ₦4.9m, ₦312k, ₦850. */
+/** Kobo to a short naira figure: ₦4.9m, ₦312k, ₦850, and -₦312k for a loss. */
 export function nairaShort(kobo: number | null | undefined): string {
   const n = Number(kobo ?? 0) / 100;
   const abs = Math.abs(n);
-  if (abs >= 1e9) return `₦${one.format(n / 1e9)}bn`;
-  if (abs >= 1e6) return `₦${one.format(n / 1e6)}m`;
-  if (abs >= 1e3) return `₦${whole.format(n / 1e3)}k`;
-  return `₦${whole.format(n)}`;
+  const sign = n < 0 && Math.round(abs) > 0 ? "-" : "";
+  if (abs >= 1e9) return `${sign}₦${one.format(abs / 1e9)}bn`;
+  if (abs >= 1e6) return `${sign}₦${one.format(abs / 1e6)}m`;
+  if (abs >= 1e3) return `${sign}₦${whole.format(abs / 1e3)}k`;
+  return `${sign}₦${whole.format(abs)}`;
+}
+
+/** Net margin as "12%" of revenue, or "n/a" when there is no revenue to divide by (fix prompt 14). */
+export function marginLabel(incomeKobo: number, expenseKobo: number): string {
+  if (!incomeKobo) return "n/a";
+  return `${whole.format(Math.round(((incomeKobo - expenseKobo) / incomeKobo) * 100))}%`;
 }
 
 export function num(n: number | null | undefined, digits: 0 | 1 | 2 = 0): string {

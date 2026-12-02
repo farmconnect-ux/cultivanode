@@ -12,6 +12,7 @@ import { requireAccount } from "@/lib/account/session";
 import { label, naira, num, relDays, nowMs } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { formatDay } from "@/lib/text";
+import { showEggChart } from "@/lib/farm-records-view";
 
 export const metadata: Metadata = { title: "Livestock & aquaculture" };
 
@@ -195,9 +196,11 @@ export default async function Page({ params }: PageProps<"/[lang]/account/livest
         }
         side={
           <>
-            <Section title="Egg output, crates/day" icon="egg">
-              <LineChart points={eggSeries} />
-            </Section>
+            {showEggChart(g, prod ?? []) && (
+              <Section title="Egg output, crates/day" icon="egg">
+                <LineChart points={eggSeries} />
+              </Section>
+            )}
             <Section title="Tagged animals" icon="tag">
               <ul className="flex flex-col divide-y divide-outline-variant/30">
                 {(animals ?? []).map((a) => (

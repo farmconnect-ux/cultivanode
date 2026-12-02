@@ -10,7 +10,7 @@ import { MetricCard } from "@/components/live/metric-card";
 import { hasLocale } from "@/i18n/config";
 import { farmOptions, loadFarmScope } from "@/lib/account/scope";
 import { requireAccount } from "@/lib/account/session";
-import { naira } from "@/lib/format";
+import { marginLabel, naira } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { formatDay } from "@/lib/text";
 
@@ -81,7 +81,7 @@ export default async function Page({ params }: PageProps<"/[lang]/account/report
       <KpiGrid>
         <MetricCard label="Credit readiness" value={readiness} unit="/100" icon="credit_score" foot={<Meter value={readiness} tone={readiness >= 70 ? "positive" : readiness >= 40 ? "caution" : "critical"} />} />
         <MetricCard label="Recorded revenue" value={naira(income)} icon="trending_up" foot={`${t.filter((x) => x.type === "income").length} income entries`} />
-        <MetricCard label="Net margin" value={income ? `${Math.round(((income - expense) / income) * 100)}%` : "—"} icon="savings" foot={`${naira(income - expense)} net`} />
+        <MetricCard label="Net margin" value={marginLabel(income, expense)} icon="savings" foot={`${naira(income - expense)} net`} />
         <MetricCard label="Loan balance" value={naira(outstanding)} icon="account_balance" foot={`${(loans ?? []).length} applications`} />
       </KpiGrid>
       <Split
