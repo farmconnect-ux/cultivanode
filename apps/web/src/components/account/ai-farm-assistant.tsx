@@ -240,6 +240,7 @@ export function AiFarmAssistant({
   cycles,
   plannedCycles = [],
   aiConsentGranted,
+  photoDiagnosisEnabled = false,
   lang,
 }: {
   farms: FarmOption[];
@@ -248,6 +249,8 @@ export function AiFarmAssistant({
   /** Crops saved for a later planting date. They join the list on their planting day. */
   plannedCycles?: PlannedCycleOption[];
   aiConsentGranted: boolean;
+  /** Admin switch `ai_photo_diagnosis`. Off: no camera button, and the API refuses photos anyway. */
+  photoDiagnosisEnabled?: boolean;
   lang: Locale;
 }) {
   const [selectedFarmId, setSelectedFarmId] = useState<string>(farms[0]?.id ?? "");
@@ -274,8 +277,12 @@ export function AiFarmAssistant({
       role: "assistant",
       text:
         lang === "yo"
-          ? "Ẹ n lẹ́ o! Mo jẹ́ Olùrànlọ́wọ́ Oko CultivaNode. Mo le ran yín lọ́wọ́ pẹlu imọran ogbin, iwọn ajilẹ (fertiliser), itọju kokoro (pests), ati aṣẹ aabo oogun ogbin NAFDAC. Ẹ le kọ ìbéèrè tàbí ki ẹ ya àwòrán ohun ọ̀gbìn yín fún ìwádìí àrùn."
-          : "Welcome! I am the CultivaNode AI Farm Assistant powered by grounded agronomy intelligence and NAFDAC safety guardrails. Ask questions or upload crop photos to diagnose symptoms, calculate fertiliser rates, or check pesticide safety.",
+          ? photoDiagnosisEnabled
+            ? "Ẹ n lẹ́ o! Mo jẹ́ Olùrànlọ́wọ́ Oko CultivaNode. Mo le ran yín lọ́wọ́ pẹlu imọran ogbin, iwọn ajilẹ (fertiliser), itọju kokoro (pests), ati aṣẹ aabo oogun ogbin NAFDAC. Ẹ le kọ ìbéèrè tàbí ki ẹ ya àwòrán ohun ọ̀gbìn yín fún ìwádìí àrùn."
+            : "Ẹ n lẹ́ o! Mo jẹ́ Olùrànlọ́wọ́ Oko CultivaNode. Mo le ran yín lọ́wọ́ pẹlu imọran ogbin, iwọn ajilẹ (fertiliser), itọju kokoro (pests), ati aṣẹ aabo oogun ogbin NAFDAC. Ẹ le kọ ìbéèrè yín."
+          : photoDiagnosisEnabled
+            ? "Welcome! I am the CultivaNode AI Farm Assistant powered by grounded agronomy intelligence and NAFDAC safety guardrails. Ask questions or upload crop photos to diagnose symptoms, calculate fertiliser rates, or check pesticide safety."
+            : "Welcome! I am the CultivaNode AI Farm Assistant powered by grounded agronomy intelligence and NAFDAC safety guardrails. Ask questions about symptoms, fertiliser rates or pesticide safety.",
       language: lang === "yo" ? "yo" : "en",
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     },
@@ -424,7 +431,9 @@ export function AiFarmAssistant({
               <Badge className="bg-amber-100 text-amber-800 text-[10px]">Draft Reference Guidance · Not Agronomist-Approved</Badge>
             </div>
             <p className="text-xs text-on-surface-variant mt-0.5">
-              Agricultural intelligence for Nigeria with multimodal crop photo diagnosis, chemical safety guardrails, and multilingual support.
+              {photoDiagnosisEnabled
+                ? "Agricultural intelligence for Nigeria with multimodal crop photo diagnosis, chemical safety guardrails, and multilingual support."
+                : "Agricultural intelligence for Nigeria with chemical safety guardrails and multilingual support."}
             </p>
           </div>
 
@@ -730,22 +739,26 @@ export function AiFarmAssistant({
             }}
             className="flex items-center gap-2"
           >
-            {/* Hidden file input for image upload */}
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              onChange={handleImageSelect}
-              className="hidden"
-              id="crop-photo-upload"
-            />
-            <label
-              htmlFor="crop-photo-upload"
-              title="Attach photo of crop or leaf symptoms"
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-base hover:bg-surface-container transition-colors"
-            >
-              📸
-            </label>
+            {/* Hidden file input for image upload. Only rendered while photo diagnosis is switched on. */}
+            {photoDiagnosisEnabled ? (
+              <>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  accept="image/*"
+                  onChange={handleImageSelect}
+                  className="hidden"
+                  id="crop-photo-upload"
+                />
+                <label
+                  htmlFor="crop-photo-upload"
+                  title="Attach photo of crop or leaf symptoms"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-base hover:bg-surface-container transition-colors"
+                >
+                  📸
+                </label>
+              </>
+            ) : null}
 
             <input
               type="text"
