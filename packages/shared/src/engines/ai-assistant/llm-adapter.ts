@@ -168,7 +168,7 @@ export function generateAgronomicAdvisorAnswer(
 
 Fun iṣakoso Kokoro Armyworm (Fall Armyworm) lori oko Àgbàdo rẹ:
 1. Ṣayẹwo aarin ewe àgbàdo (whorl) ni kutukutu owurọ fun idọti kokoro (frass).
-2. Lo oogun ti NAFDAC fọwọsi gẹgẹbi Emamectin Benzoate (Ampligo / Proclaim) ni ibamu pẹlu itọsọna iwọn lilo lori aami ọja (product label) ati itọsọna alamọran ogbin.
+2. Lo oogun Emamectin Benzoate (bii Proclaim) ni ibamu pẹlu itọsọna iwọn lilo lori aami ọja (product label) ati itọsọna alamọran ogbin.
 3. Fọ́n oogun naa taara sinu iho aarin ewe (funnel) nibi ti kokoro naa fi pamọ si.
 4. Pa ofin NAFDAC mọ: Tẹle akoko idaduro ṣaaju ikore (PHI) ati akoko idaduro wiwọle (REI) lori aami oogun ki o si wọ aṣọ aabo (PPE).`;
     }
@@ -177,7 +177,7 @@ Fun iṣakoso Kokoro Armyworm (Fall Armyworm) lori oko Àgbàdo rẹ:
 
 To stop Fall Armyworm from destroying your Maize:
 1. Check inside the maize leaf funnel early morning for their dirt and holes.
-2. Spray NAFDAC-approved Emamectin benzoate (Ampligo or Proclaim) strictly following the product label rate and extension guidance.
+2. Spray an Emamectin benzoate product (for example Proclaim) strictly following the product label rate and extension guidance.
 3. Target the spray direct inside the center of the maize leaf where the caterpillar dey hide.
 4. Obey NAFDAC rule: Follow the Pre-Harvest Interval (PHI) and Restricted-Entry Interval (REI) printed on the product label and wear full PPE.`;
     }
@@ -185,7 +185,7 @@ To stop Fall Armyworm from destroying your Maize:
 
 To manage Fall Armyworm (Spodoptera frugiperda) on your Maize crop:
 1. Scouting: Inspect the leaf whorls (funnels) twice weekly in early morning for sawdust-like frass and windowpane feeding signs.
-2. Approved Treatment: Apply a NAFDAC-registered Emamectin Benzoate product (e.g. Ampligo or Proclaim) strictly following the manufacturer label rate and local extension guidance.
+2. Treatment: Apply an Emamectin Benzoate product (e.g. Proclaim) strictly following the manufacturer label rate and local extension guidance. Check the label for its NAFDAC registration number.
 3. Application Technique: Direct the spray nozzle directly into the central whorl of each maize plant where larvae conceal themselves.
 4. Safety & Intervals: Follow the Pre-Harvest Interval (PHI) and Restricted-Entry Interval (REI) printed on the product label and always wear full personal protective equipment (PPE).`;
   }
